@@ -890,3 +890,6 @@ sidp-list-item.sous-entree { --md-list-item-leading-space: 3rem; }
 #tableau-lots .mention-derniere { display: block; font-size: .8125rem; color: var(--sidp-color-gray-600); line-height: 1.2; }
 #modale-nouveau-lot sidp-text-field, #modale-nouveau-lot sidp-select { --sidp-text-field-width: 100%; --sidp-select-width: 100%; width: 100%; }
 #modale-nouveau-lot .champs { min-width: 30rem; }
+/* v6 : recherche dans l'ordre de travail du métier (naissance, nom et prénom, commune). */
+#vue-saisie .recherche { grid-template-columns: 1fr 2fr 1fr; }
+#lignes tr.ligne-chargement td { text-align: center; color: var(--sidp-color-gray-600); font-style: italic; }

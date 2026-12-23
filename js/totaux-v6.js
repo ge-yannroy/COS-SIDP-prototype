@@ -23,7 +23,7 @@ const TOTAUX = {
   'tableau-lots-fermes': { compte: { col: 0, s: 'lot', p: 'lots', avecLibelle: true }, sommes: [{ col: 5 }, { col: 6 }] },
   'tableau-o-lots': { compte: { col: 0, s: 'lot', p: 'lots', avecLibelle: true }, sommes: [{ col: 4 }, { col: 5 }] },
   'tableau-o-membres': { compte: { col: 0, s: 'personne', p: 'personnes', avecLibelle: true } },
-  'lignes': { compte: { col: 1, s: 'ligne', p: 'lignes' }, libelle: 0 },
+  'lignes': { compte: { col: 1, s: 'signature', p: 'signatures' }, libelle: 0 },
 };
 
 function majTotal(table, cfg) {

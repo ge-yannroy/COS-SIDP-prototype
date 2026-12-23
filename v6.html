@@ -5,10 +5,10 @@
 <title>COS - Contrôle des signatures (prototype)</title>
 <meta name="claude:search" content="Prototype cliquable d'une application de back-office de contrôle des signatures pour initiatives et référendums. On y déclare une collecte, désigne mandataire, suppléant et membres du comité, génère l'avis officiel, ouvre des lots et saisit des signatures papier en recherchant chaque signataire dans un registre électoral fictif, au clavier. Interface d'administration sobre à tiroir latéral, tableaux et formulaires Material.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="css/font-roboto.css?v=6.1">
-<link rel="stylesheet" href="css/sidp-base.css?v=6.1">
-<link rel="stylesheet" href="css/cos-v6.css?v=6.1">
-<link rel="stylesheet" href="css/bandeau.css?v=6.1">
+<link rel="stylesheet" href="css/font-roboto.css?v=6.2">
+<link rel="stylesheet" href="css/sidp-base.css?v=6.2">
+<link rel="stylesheet" href="css/cos-v6.css?v=6.2">
+<link rel="stylesheet" href="css/bandeau.css?v=6.2">
 </head>
 <body>
 
@@ -764,15 +764,14 @@
         <sidp-breadcrumb-item id="fil-lot">Lot</sidp-breadcrumb-item>
       </sidp-breadcrumb>
 
-      <!-- Le repère suit la feuille papier que l'opérateur a devant lui. -->
+      <!-- v6 : plus de feuilles à l'écran (elles restent en base) : le lot est une seule suite de signatures. -->
       <div class="entete">
         <div>
-          <h1><sidp-icon>edit_note</sidp-icon> <span id="s-repere">Feuille 1 · Ligne 1</span></h1>
+          <h1><sidp-icon>edit_note</sidp-icon> <span id="s-repere">Signature n° 1</span></h1>
           <span class="sous-titre" id="s-contexte"></span>
         </div>
         <div class="actions">
           <span class="compteurs-feuille" id="compteurs-feuille"></span>
-          <sidp-button outlined icon="note_add" type="button" id="btn-fermer-feuille">Feuille suivante</sidp-button>
           <sidp-button type="button" icon="lock" id="btn-fermer-lot">Fermer le lot</sidp-button>
         </div>
       </div>
@@ -781,8 +780,9 @@
         <div>
           <div class="carte">
             <div class="recherche">
-              <sidp-text-field outlined leading-icon="search" label="Nom ou prénom" id="r-nom"></sidp-text-field>
-              <sidp-text-field outlined label="Naissance" id="r-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
+              <!-- v6 (atelier) : la date de naissance d'abord, c'est leur façon de travailler ; puis nom et prénom (un champ). -->
+              <sidp-text-field outlined leading-icon="search" label="Date de naissance" id="r-naissance" placeholder="JJ.MM.AAAA" inputmode="numeric"></sidp-text-field>
+              <sidp-text-field outlined label="Nom et prénom" id="r-nom"></sidp-text-field>
               <sidp-text-field outlined label="Commune" id="r-commune"></sidp-text-field>
             </div>
             <div class="table-container">
@@ -803,17 +803,17 @@
 
           <div class="carte">
             <div class="barre-titre">
-              <span class="intitule"><strong id="t-feuille">Feuille</strong>
+              <span class="intitule"><strong id="t-feuille">Signatures du lot</strong>
                 <span class="sous" id="t-feuille-resume"></span></span>
             </div>
             <div class="table-container">
               <table id="lignes" class="dense">
                 <thead><tr>
-                  <th class="number">Ligne</th><th>Nom</th><th>Prénom</th><th>Naissance</th><th>Statut</th><th class="col-actions">Actions</th>
+                  <th class="number">N°</th><th>Nom</th><th>Prénom</th><th>Naissance</th><th>Statut</th><th class="col-actions">Actions</th>
                 </tr></thead>
                 <tbody></tbody>
               </table>
-              <div class="vide masquee" id="lignes-vide">Aucune ligne saisie sur cette feuille.</div>
+              <div class="vide masquee" id="lignes-vide">Aucune signature saisie dans ce lot.</div>
             </div>
           </div>
         </div>
@@ -1105,12 +1105,12 @@
   <sidp-button slot="action" type="button" id="btn-annuler-ligne">Annuler</sidp-button>
 </sidp-snackbar>
 
-<script type="module" src="js/index.js?v=6.1"></script>
-<script type="module" src="js/editeur-texte.js?v=6.1"></script>
-<script type="module" src="js/disposition-v6.js?v=6.1"></script>
-<script type="module" src="js/boutons-v6.js?v=6.1"></script>
-<script type="module" src="js/cos-v6.js?v=6.1"></script>
-<script type="module" src="js/totaux-v6.js?v=6.1"></script>
-<script type="module" src="js/versions.js?v=6.1"></script>
+<script type="module" src="js/index.js?v=6.2"></script>
+<script type="module" src="js/editeur-texte.js?v=6.2"></script>
+<script type="module" src="js/disposition-v6.js?v=6.2"></script>
+<script type="module" src="js/boutons-v6.js?v=6.2"></script>
+<script type="module" src="js/cos-v6.js?v=6.2"></script>
+<script type="module" src="js/totaux-v6.js?v=6.2"></script>
+<script type="module" src="js/versions.js?v=6.2"></script>
 </body>
 </html>

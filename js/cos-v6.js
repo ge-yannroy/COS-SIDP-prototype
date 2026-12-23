@@ -291,7 +291,7 @@ const lotSysteme = l => l.op === 'Système';
 const BASE = new Set(COLLECTES.flatMap(c => c.personnes.map(x => x.pid)));
 BASE.add(P('Favre', 'Lucie'));
 
-const DEJA_SIGNE = { p2: 'lot IN203-L003, feuille 2', p11: 'lot IN203-L005, feuille 17' };
+const DEJA_SIGNE = { p2: 'lot IN203-L003', p11: 'lot IN203-L005' };
 
 // ---------------------------------------------------------------- état
 
@@ -2151,8 +2151,10 @@ function ouvrirLot(l) {
   etat.dernierLot = l;
   // v5.3 : horodatage de la dernière saisie (affiché sur le tableau de bord).
   const t = new Date(); l.derniereSaisie = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}T${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-  etat.feuille = Math.max(1, l.feuilles);
-  etat.lignes = lignesExemple();
+  // v6 : toutes les signatures du lot, en une seule liste (chargée au fil du défilement).
+  if (!l.historique) l.historique = historiqueLot(l);
+  etat.lignes = l.historique;
+  etat.charges = PAR_CHARGEMENT;
   montrer('saisie');
 }
 
@@ -2161,6 +2163,22 @@ function collecteFantome(op) {
   if (!FANTOMES.has(op)) FANTOMES.set(op, { id: `${prefixeObjet(op)}-0`, code: op.code, op, portee: op.portee, commune: op.commune,
     intitule: op.intitule, seuil: op.seuil, nom: '', num: 0, valides: 0, rejets: 0, refus: 0, doublons: 0, ajouts: 0, personnes: [], fantome: true });
   return FANTOMES.get(op);
+}
+
+// v6 : signatures déjà saisies d'un lot existant, fictives et déterministes, cohérentes avec ses compteurs.
+const PAR_CHARGEMENT = 50;
+function historiqueLot(l) {
+  const valides = REGISTRE.filter(p => droits(p).ok);
+  const autres = [['Rejetée', 'Adresse différente du registre'], ['Refusée', 'Droits politiques insuffisants'],
+                  ['Doublon', 'Déjà signé dans cette collecte'], ['Rejetée', 'Données illisibles ou incomplètes']];
+  const nv = Math.min(l.valides, l.lignes);
+  return Array.from({ length: l.lignes }, (_, i) => {
+    // Les non-valides sont réparties régulièrement dans le lot.
+    const estValide = Math.floor((i + 1) * nv / l.lignes) > Math.floor(i * nv / l.lignes);
+    if (estValide) return { personne: valides[(i * 7) % valides.length], statut: 'Validée' };
+    const [statut, motif] = autres[i % autres.length];
+    return { personne: REGISTRE[(i * 5) % REGISTRE.length], statut, motif };
+  });
 }
 
 function lignesExemple() {
@@ -2211,7 +2229,7 @@ function entrerSaisie() {
   effacer();
   dessinerLignes();
   // Après la fermeture d'une modale, le focus revient à son déclencheur : on attend.
-  setTimeout(() => $('#r-nom').focus(), 300);
+  setTimeout(() => $('#r-naissance').focus(), 300);
 }
 
 // Motifs de rejet, à reprendre de l'ordonnance fédérale.
@@ -2221,7 +2239,7 @@ const MOTIFS_REJET = ['Adresse différente du registre', 'Date de naissance diff
 // Le système connaît le verdict : doublon, droits insuffisants, ou valide.
 function verdict(p) {
   const rang = etat.lignes.findIndex(l => l.personne.id === p.id && l.statut === 'Validée');
-  const deja = (etat.collecte?.id === 'IN203' && DEJA_SIGNE[p.id]) || (rang >= 0 && `feuille ${etat.feuille}, ligne ${rang + 1}`);
+  const deja = (etat.collecte?.id === 'IN203' && DEJA_SIGNE[p.id]) || (rang >= 0 && `n° ${rang + 1} de ce lot`);
   if (deja) return { statut: 'Doublon', motif: `Déjà signé (${deja})` };
   const d = droits(p);
   if (!d.ok) { const m = d.texte.replace('Non : ', ''); return { statut: 'Refusée', motif: m.charAt(0).toUpperCase() + m.slice(1) }; }
@@ -2234,7 +2252,8 @@ function chercher() {
   const com = sansAccent(($('#r-commune').value || '').trim());
   const assez = nom.length >= 2 || nais.length >= 2 || com.length >= 2;
   etat.resultats = !assez ? [] : REGISTRE.filter(p =>
-    (!nom || sansAccent(p.nom).startsWith(nom) || sansAccent(p.prenom).startsWith(nom)) &&
+    // « Nom et prénom » dans un seul champ : chaque mot doit commencer le nom ou le prénom, dans n'importe quel ordre.
+    (!nom || nom.split(/\s+/).every(m => sansAccent(p.nom).startsWith(m) || sansAccent(p.prenom).startsWith(m))) &&
     (!nais || p.naissance.startsWith(nais)) &&
     (!com || sansAccent(p.commune).startsWith(com))).slice(0, 6);
   etat.actif = etat.resultats.length ? 0 : -1;
@@ -2265,7 +2284,7 @@ function dessinerResultats(assez) {
   vide.textContent = '';
   const introuvable = assez;
   vide.classList.toggle('masquee', !introuvable && etat.resultats.length > 0);
-  if (!assez) { vide.textContent = 'Tapez 2 ou 3 lettres du nom, ou la date de naissance.'; return; }
+  if (!assez) { vide.textContent = 'Tapez la date de naissance, puis 2 ou 3 lettres du nom ou du prénom.'; return; }
   // Toujours proposé, même avec des résultats : la personne de la feuille peut ne pas être dans la liste.
   const g = el('span', 'introuvable');
   g.append(el('span', '', etat.resultats.length ? 'Pas dans la liste ?' : 'Introuvable dans le registre électoral.'),
@@ -2324,9 +2343,9 @@ function enregistrerLigne(personne, v) {
   etat.derniereLigne = ligne;
   const sn = $('#snackbar-ligne');
   sn.open = false;
-  sn.text = `Ligne ${etat.lignes.length} : ${personne.prenom} ${personne.nom}, ${v.statut.toLowerCase()}`.replace('  ', ' ');
+  sn.text = `N° ${etat.lignes.length} : ${personne.prenom} ${personne.nom}, ${v.statut.toLowerCase()}`.replace('  ', ' ');
   requestAnimationFrame(() => { sn.open = true; });
-  $('#r-nom').focus();
+  $('#r-naissance').focus();
 }
 
 function annulerDerniereLigne() {
@@ -2340,7 +2359,7 @@ function annulerDerniereLigne() {
   $('#snackbar-ligne').open = false;
   dessinerLignes();
   annoncer('Ligne annulée.');
-  $('#r-nom').focus();
+  $('#r-naissance').focus();
 }
 
 function effacer() {
@@ -2360,15 +2379,19 @@ function statutMotif(ton, icone, l) {
 function dessinerLignes() {
   const tb = $('#lignes tbody');
   tb.textContent = '';
-  // La dernière ligne saisie en haut : toujours visible sans défiler.
-  [...etat.lignes.entries()].reverse().forEach(([i, l]) => {
+  // La dernière signature saisie en haut : toujours visible sans défiler. Les plus anciennes se chargent par paquets
+  // de 50 en descendant (chargement progressif), sans pagination.
+  const total = etat.lignes.length;
+  const visibles = Math.min(total, etat.charges || PAR_CHARGEMENT);
+  for (let k = 0; k < visibles; k++) {
+    const i = total - 1 - k, l = etat.lignes[i];
     const tr = el('tr');
     const [ton, icone] = TONS_LIGNE[l.statut];
     tr.append(td(String(i + 1), 'number'), td(l.personne.nom), td(l.personne.prenom || '—'),
               td(l.personne.naissance || '—'), td(statutMotif(ton, icone, l), 'texte motif-ligne'));
     const a = td('', 'cellule-actions');
-    a.appendChild(boutonIcone('delete', 'Supprimer la ligne', () => confirmer({
-      titre: `Supprimer la ligne ${i + 1} ?`, texte: 'La signature saisie sur cette ligne sera supprimée.',
+    a.appendChild(boutonIcone('delete', `Supprimer la signature n° ${i + 1}`, () => confirmer({
+      titre: `Supprimer la signature n° ${i + 1} ?`, texte: 'La signature saisie sera supprimée du lot.',
       action: () => {
         etat.lignes.splice(i, 1);
         etat.collecte[COMPTE[l.statut]]--; if (l.statut === 'Validée') etat.lot.valides--; etat.lot.lignes--;
@@ -2377,28 +2400,48 @@ function dessinerLignes() {
     })));
     tr.appendChild(a);
     tb.appendChild(tr);
-  });
-  $('#lignes-vide').classList.toggle('masquee', etat.lignes.length > 0);
-  $('#s-repere').textContent = `Feuille ${etat.feuille} · Ligne ${etat.lignes.length + 1}`;
-  $('#t-feuille').textContent = `Feuille ${etat.feuille}`;
-  $('#t-feuille-resume').textContent = `${etat.lignes.length} ligne${etat.lignes.length > 1 ? 's' : ''}`;
+  }
+  if (visibles < total) {
+    const tr = el('tr', 'ligne-chargement');
+    const c = td(`Chargement des signatures précédentes… (${mille(total - visibles)} restantes)`); c.colSpan = 6;
+    tr.appendChild(c); tb.appendChild(tr);
+    observerChargement(tr);
+  }
+  // Ligne des totaux : tout le lot, pas seulement les signatures déjà chargées.
+  $('#lignes')._total = { k: total, sommes: {} };
+  $('#lignes-vide').classList.toggle('masquee', total > 0);
+  $('#s-repere').textContent = `Signature n° ${mille(total + 1)}`;
+  $('#t-feuille').textContent = 'Signatures du lot';
+  $('#t-feuille-resume').textContent = `${mille(total)} signature${total > 1 ? 's' : ''}`;
   const n = s => etat.lignes.filter(l => l.statut === s).length;
   const cpt = $('#compteurs-feuille');
   cpt.textContent = '';
   for (const s of ['Validée', 'Rejetée', 'Refusée', 'Doublon']) {
     const [ton, icone] = TONS_LIGNE[s];
     const sp = el('span', 'resume-item ' + (ton === 'neutre' ? 'neutre' : ton));
-    sp.title = `${n(s)} ${s.toLowerCase()}${n(s) > 1 ? 's' : ''} sur cette feuille`;
-    sp.append(el('sidp-icon', '', icone), String(n(s)));
+    sp.title = `${n(s)} ${s.toLowerCase()}${n(s) > 1 ? 's' : ''} dans ce lot`;
+    sp.append(el('sidp-icon', '', icone), mille(n(s)));
     cpt.appendChild(sp);
   }
   dessinerCompteurs();
 }
 
+// Chargement progressif : quand la ligne « Chargement… » devient visible, on affiche 50 signatures de plus.
+let observateurChargement = null;
+function observerChargement(tr) {
+  observateurChargement?.disconnect();
+  observateurChargement = new IntersectionObserver(entrees => {
+    if (!entrees.some(e => e.isIntersecting)) return;
+    observateurChargement.disconnect();
+    setTimeout(() => { etat.charges = (etat.charges || PAR_CHARGEMENT) + PAR_CHARGEMENT; dessinerLignes(); }, 250);
+  });
+  observateurChargement.observe(tr);
+}
+
 function dessinerCompteurs() {
   const c = etat.collecte, l = etat.lot;
   const sections = [
-    [`Lot ${l.id}`, [['Feuilles', etat.feuille], ['Lignes', mille(l.lignes)], ['Validées', mille(l.valides)]]],
+    [`Lot ${l.id}`, [['Signatures', mille(l.lignes)], ['Validées', mille(l.valides)]]],
     [`Collecte ${c.code}`, [['Validées', `${mille(c.valides)} / ${mille(c.seuil)}`], ['Rejetées', mille(c.rejets)],
                             ['Refusées', mille(c.refus)], ['Doublons', mille(c.doublons)], ['Ajoutées', mille(c.ajouts)]]],
   ];
@@ -2940,20 +2983,13 @@ Promise.all(['sidp-list-item', 'sidp-radio', 'sidp-text-field', 'sidp-chip', 'si
       const p = etat.resultats[etat.actif];
       enregistrerLigne(p, verdict(p));
     }
-    else if (e.key === 'Escape') { effacer(); $('#r-nom').focus(); }
+    else if (e.key === 'Escape') { effacer(); $('#r-naissance').focus(); }
   });
   $('#btn-annuler-ligne').addEventListener('click', annulerDerniereLigne);
-  $('#btn-fermer-feuille').addEventListener('click', () => {
-    const n = etat.lignes.length;
-    etat.feuille++; etat.lot.feuilles = etat.feuille; etat.lignes = [];
-    dessinerLignes();
-    annoncer(`Feuille ${etat.feuille - 1} terminée (${n} lignes). Feuille ${etat.feuille}.`);
-    $('#r-nom').focus();
-  });
   $('#btn-fermer-lot').addEventListener('click', () => confirmer({
     titre: `Fermer le lot ${etat.lot.id} ?`, texte: 'Plus aucune ligne ne pourra être saisie. Seul un administrateur pourra le rouvrir.',
     libelle: 'Fermer le lot',
-    action: () => { etat.lot.statut = 'Fermé'; annoncer(`Lot ${etat.lot.id} fermé.`); montrer('collecte'); },
+    action: () => { etat.lot.statut = 'Fermé'; annoncer(`Lot ${etat.lot.id} fermé.`); cibleRetour('saisie').aller(); },
   }));
 
   const fenetreBasse = matchMedia('(max-height: 720px)');
