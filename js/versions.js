@@ -2,7 +2,8 @@
 // Zone prévue pour accueillir plus tard d'autres paramètres.
 // La version 3 reste la page par défaut (index.html, lien diffusé le 17.12) ; la version 4 est en préparation.
 const VERSIONS = [
-  { fichier: 'v5.html', libelle: 'Version 5 · opérations par type (en préparation)' },
+  { fichier: 'v6.html', libelle: 'Version 6 · retours de l\'atelier du 22.12 (en préparation)' },
+  { fichier: 'v5.html', libelle: 'Version 5 · opérations par type (21.12)' },
   { fichier: 'v4.html', libelle: 'Version 4 · tableau de bord (21.12)' },
   { fichier: 'index.html', libelle: 'Version 3 · opérations et collectes (16.12)' },
   { fichier: 'v2.html', libelle: 'Version 2 · collectes (15.12)' },
