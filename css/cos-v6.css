@@ -893,3 +893,4 @@ sidp-list-item.sous-entree { --md-list-item-leading-space: 3rem; }
 /* v6 : recherche dans l'ordre de travail du métier (naissance, nom et prénom, commune). */
 #vue-saisie .recherche { grid-template-columns: 1fr 2fr 1fr; }
 #lignes tr.ligne-chargement td { text-align: center; color: var(--sidp-color-gray-600); font-style: italic; }
+#modale-renommer sidp-text-field { --sidp-text-field-width: 100%; width: 100%; } #modale-renommer .champs { min-width: 30rem; }

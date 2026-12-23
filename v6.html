@@ -5,10 +5,10 @@
 <title>COS - Contrôle des signatures (prototype)</title>
 <meta name="claude:search" content="Prototype cliquable d'une application de back-office de contrôle des signatures pour initiatives et référendums. On y déclare une collecte, désigne mandataire, suppléant et membres du comité, génère l'avis officiel, ouvre des lots et saisit des signatures papier en recherchant chaque signataire dans un registre électoral fictif, au clavier. Interface d'administration sobre à tiroir latéral, tableaux et formulaires Material.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="css/font-roboto.css?v=6.6">
-<link rel="stylesheet" href="css/sidp-base.css?v=6.6">
-<link rel="stylesheet" href="css/cos-v6.css?v=6.6">
-<link rel="stylesheet" href="css/bandeau.css?v=6.6">
+<link rel="stylesheet" href="css/font-roboto.css?v=6.7">
+<link rel="stylesheet" href="css/sidp-base.css?v=6.7">
+<link rel="stylesheet" href="css/cos-v6.css?v=6.7">
+<link rel="stylesheet" href="css/bandeau.css?v=6.7">
 </head>
 <body>
 
@@ -766,6 +766,7 @@
         </div>
         <div class="actions">
           <span class="compteurs-feuille" id="compteurs-feuille"></span>
+          <sidp-button type="button" icon="edit" id="btn-renommer-lot">Renommer</sidp-button>
           <sidp-button type="button" icon="lock" id="btn-fermer-lot">Fermer le lot</sidp-button>
         </div>
       </div>
@@ -952,6 +953,19 @@
   </div>
 </sidp-dialog>
 
+<!-- v6.7 : renommer un lot. -->
+<sidp-dialog id="modale-renommer" modal>
+  <div slot="headline">Renommer le lot</div>
+  <div slot="content">
+    <p class="modale-sous-titre" id="rn-sous-titre"></p>
+    <div class="champs"><sidp-text-field outlined label="Titre du lot" id="rn-titre" required></sidp-text-field></div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="rn-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="rn-valider">Renommer</sidp-button>
+  </div>
+</sidp-dialog>
+
 <!-- v4.4 : réassigner un lot (administrateur), en cas d'absence ou de surcharge. -->
 <sidp-dialog id="modale-reassigner" modal>
   <div slot="headline" id="ra-titre">Réassigner le lot</div>
@@ -1100,12 +1114,12 @@
   <sidp-button slot="action" type="button" id="btn-annuler-ligne">Annuler</sidp-button>
 </sidp-snackbar>
 
-<script type="module" src="js/index.js?v=6.6"></script>
-<script type="module" src="js/editeur-texte.js?v=6.6"></script>
-<script type="module" src="js/disposition-v6.js?v=6.6"></script>
-<script type="module" src="js/boutons-v6.js?v=6.6"></script>
-<script type="module" src="js/cos-v6.js?v=6.6"></script>
-<script type="module" src="js/totaux-v6.js?v=6.6"></script>
-<script type="module" src="js/versions.js?v=6.6"></script>
+<script type="module" src="js/index.js?v=6.7"></script>
+<script type="module" src="js/editeur-texte.js?v=6.7"></script>
+<script type="module" src="js/disposition-v6.js?v=6.7"></script>
+<script type="module" src="js/boutons-v6.js?v=6.7"></script>
+<script type="module" src="js/cos-v6.js?v=6.7"></script>
+<script type="module" src="js/totaux-v6.js?v=6.7"></script>
+<script type="module" src="js/versions.js?v=6.7"></script>
 </body>
 </html>

@@ -623,6 +623,18 @@ function majPucesStatut() {
 
 // v5.2 : mon lot ouvert dans un comité (saisie manuelle), pour le raccourci « Reprendre ma saisie ».
 const monLotOuvert = c => LOTS.find(l => l.col === c.id && l.statut === 'Ouvert' && l.op === MOI && !lotSysteme(l));
+// v6.7 : saisie en un clic depuis la ligne d'un comité : mon lot ouvert dans ce comité, sinon un lot créé d'office.
+function boutonSaisieComite(c) {
+  const l = monLotOuvert(c);
+  const actif = c.statut === 'Active' && c.op.statut === 'Active';
+  const b = boutonIcone('edit_note',
+    !actif ? `${c.code} : plus de saisie` : l ? `Reprendre la saisie · ${l.id}${l.titre ? ' · ' + l.titre : ''}`
+      : `Saisir pour ${nomComite(c)} (un lot est créé à votre nom)`,
+    () => { if (!actif) return; etat.depuisMesLots = false; ouvrirLot(l || creerLotDirect(c.op, c)); });
+  if (!actif) b.setAttribute('disabled', '');
+  return b;
+}
+
 function boutonReprendre(c) {
   const l = monLotOuvert(c);
   if (!l) return null;
@@ -742,8 +754,8 @@ function dessinerCollectes() {
       cellQui.title = qui.textContent.replace(/subdirectory_arrow_right|warning/g, '').trim();
       const sig = el('span', 'sous-signatures', `${mille(c.valides)} valides`);
       const act = td('', 'cellule-actions');
-      const rep = boutonReprendre(c); if (rep) act.appendChild(rep);
-      act.appendChild(boutonIcone('visibility', `Voir ${c.code}`, () => ouvrirCollecte(c)));
+      // v6.7 : plus d'œil ; même règle que la ligne de l'objet (saisie en un clic), alignée sous son icône.
+      act.append(el('span', 'espace-icone'), boutonSaisieComite(c));
       // Initiative : la collecte unique ne se supprime qu'avec son opération.
       act.appendChild(unique(op.type) ? el('span', 'espace-icone')
         : boutonIcone('delete', `Supprimer ${c.code}`, () => supprimerCollecteSeule(c, 'liste')));
@@ -2708,11 +2720,11 @@ function redessinerLots() {
   else if (vue === 'lots') dessinerMesLots();
 }
 // v6.6 : lot créé d'office depuis la liste (« Reprendre la saisie » sans lot ouvert à mon nom) : titre provisoire.
-function creerLotDirect(op) {
+function creerLotDirect(op, comite) {
   const t = new Date();
   // Un seul comité (initiative, ou objet à comité unique) : le lot lui est rattaché ; sinon, sans comité.
   const cols = collectesDe(op);
-  const l = { id: nomLotObjet(op), col: cols.length === 1 ? cols[0].id : null, objet: op, titre: `Saisie du ${String(t.getDate()).padStart(2, '0')}.${String(t.getMonth() + 1).padStart(2, '0')}`,
+  const l = { id: nomLotObjet(op), col: comite ? comite.id : cols.length === 1 ? cols[0].id : null, objet: op, titre: `Saisie du ${String(t.getDate()).padStart(2, '0')}.${String(t.getMonth() + 1).padStart(2, '0')}`,
               op: MOI, creePar: MOI, feuilles: 1, lignes: 0, valides: 0, statut: 'Ouvert', date: courte(AUJOURDHUI) };
   LOTS.push(l);
   annoncer(`Lot ${l.id} créé à votre nom.`);
@@ -3049,6 +3061,22 @@ Promise.all(['sidp-list-item', 'sidp-radio', 'sidp-text-field', 'sidp-chip', 'si
     else if (e.key === 'Escape') { effacer(); $('#r-naissance').focus(); }
   });
   $('#btn-annuler-ligne').addEventListener('click', annulerDerniereLigne);
+  // v6.7 : renommer le lot (titre provisoire d'un lot créé d'office, ou correction).
+  $('#btn-renommer-lot').addEventListener('click', () => {
+    $('#rn-titre').value = etat.lot.titre || ''; $('#rn-titre').error = '';
+    $('#rn-sous-titre').textContent = `Lot ${etat.lot.id}`;
+    $('#modale-renommer').show();
+    setTimeout(() => $('#rn-titre').focus(), 200);
+  });
+  $('#rn-annuler').addEventListener('click', () => $('#modale-renommer').close('annuler'));
+  $('#rn-valider').addEventListener('click', () => {
+    const t = ($('#rn-titre').value || '').trim();
+    if (!t) { $('#rn-titre').error = 'Obligatoire'; return; }
+    etat.lot.titre = t;
+    $('#modale-renommer').close('ok');
+    entrerSaisie();
+    annoncer(`Lot ${etat.lot.id} renommé.`);
+  });
   $('#btn-fermer-lot').addEventListener('click', () => confirmer({
     titre: `Fermer le lot ${etat.lot.id} ?`, texte: 'Plus aucune ligne ne pourra être saisie. Seul un administrateur pourra le rouvrir.',
     libelle: 'Fermer le lot',
