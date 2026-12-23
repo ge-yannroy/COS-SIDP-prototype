@@ -1,0 +1,12 @@
+import pkg from '/opt/npm-tools/node_modules/playwright/index.js';
+const { chromium } = pkg;
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+const logs=[]; p.on('pageerror',e=>logs.push('ERR '+e.message));
+const vue=()=>p.evaluate(()=>document.querySelector('.vue.active').id.replace('vue-',''));
+await p.goto('http://localhost:8765/v6.html?role=admin'); await p.waitForTimeout(2000);
+await p.evaluate(()=>document.querySelector('sidp-list-item[data-type="IN"]').click()); await p.waitForTimeout(300);
+await p.evaluate(()=>document.querySelector('#tableau-collectes tr.ligne-operation sidp-icon-button[title^="Saisir"]').click()); await p.waitForTimeout(700);
+const r = { vue: await vue(), contexte: await p.evaluate(()=>document.querySelector('#s-contexte').textContent), retour: await p.evaluate(()=>document.querySelector('#vue-saisie [data-retour]')?.title) };
+await p.evaluate(()=>document.querySelector('#vue-saisie [data-retour]').click()); await p.waitForTimeout(400);
+r.ensuite = await p.evaluate(()=>document.querySelector('#tableau-collectes tr.ligne-operation sidp-icon-button[title*="aisi"]').title);
+console.log(JSON.stringify(r,null,1), logs); await b.close();

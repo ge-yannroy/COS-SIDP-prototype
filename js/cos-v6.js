@@ -708,10 +708,12 @@ function dessinerCollectes() {
     const rep = boutonIcone('edit_note',
       !actif ? `${op.code} clôturé : plus de saisie`
       : monLot ? `Reprendre la saisie · ${monLot.id}${monLot.titre ? ' · ' + monLot.titre : ''}`
-      : `Saisir : nouveau lot dans ${op.code}`,
+      : `Saisir dans ${op.code} (un lot est créé à votre nom)`,
       () => {
         if (!actif) return;
-        if (monLot) { etat.depuisMesLots = false; ouvrirLot(monLot); } else ouvrirNouveauLot(op);
+        etat.depuisMesLots = false;
+        // Un clic, et on est sur l'écran des signatures : sans lot ouvert à mon nom, il est créé d'office.
+        ouvrirLot(monLot || creerLotDirect(op));
       });
     if (!actif) rep.setAttribute('disabled', '');
     a.append(boutonIcone('inventory_2', `Lots de ${op.code}`, () => ouvrirOperation(op, 'lots')), rep,
@@ -2704,6 +2706,17 @@ function redessinerLots() {
   if (vue === 'operation') dessinerOperation();
   else if (vue === 'collecte') dessinerLots(etat.collecte, true);
   else if (vue === 'lots') dessinerMesLots();
+}
+// v6.6 : lot créé d'office depuis la liste (« Reprendre la saisie » sans lot ouvert à mon nom) : titre provisoire.
+function creerLotDirect(op) {
+  const t = new Date();
+  // Un seul comité (initiative, ou objet à comité unique) : le lot lui est rattaché ; sinon, sans comité.
+  const cols = collectesDe(op);
+  const l = { id: nomLotObjet(op), col: cols.length === 1 ? cols[0].id : null, objet: op, titre: `Saisie du ${String(t.getDate()).padStart(2, '0')}.${String(t.getMonth() + 1).padStart(2, '0')}`,
+              op: MOI, creePar: MOI, feuilles: 1, lignes: 0, valides: 0, statut: 'Ouvert', date: courte(AUJOURDHUI) };
+  LOTS.push(l);
+  annoncer(`Lot ${l.id} créé à votre nom.`);
+  return l;
 }
 // v6 : droits sur les lots. Opérateur : créer et fermer ses lots. Administrateur : réassigner et supprimer.
 function fermerLot(l) {
