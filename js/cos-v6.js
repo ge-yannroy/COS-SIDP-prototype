@@ -285,6 +285,16 @@ const nomLotObjet = op => `${prefixeObjet(op)}-L${String(lotsDeObjet(op).filter(
     for (const l of lotsDeObjet(op).filter(l => l.source)) { l.objet = op; l.titre = l.titre || `Signatures ${l.source}`; }
   }
 })();
+// v6.4 : démo plus parlante. L'opératrice a un lot ouvert dans chaque objet actif (comité facultatif).
+(function lotsDemoOperatrice() {
+  const TITRES = { IN: 'Envoi postal du 15.12', REF: 'Courrier du comité du 15.12', PP: 'Dépôt au guichet du 15.12', LC: 'Listes reçues le 15.12' };
+  for (const op of OPERATIONS.filter(o => o.statut === 'Active')) {
+    if (lotsDeObjet(op).some(l => l.statut === 'Ouvert' && l.op === 'Nadia R.' && !l.source)) continue;
+    const c = collectesDe(op)[0];
+    LOTS.push({ id: nomLotObjet(op), col: c?.id || null, objet: op, titre: TITRES[op.type] || 'Envoi du 15.12', op: 'Nadia R.',
+                feuilles: 2, lignes: 18, valides: 16, statut: 'Ouvert', date: '15.12.2026', derniereSaisie: '2026-12-15T16:20' });
+  }
+})();
 
 // Source d'un lot : saisie manuelle par défaut.
 const sourceLot = l => l.source || 'Saisie manuelle';
@@ -691,10 +701,19 @@ function dessinerCollectes() {
     // v6 : accès direct aux lots de l'objet (un clic de moins), puis la fiche.
     // v6.4 : l'œil laisse la place à « Reprendre la saisie » (la ligne ouvre toujours la fiche).
     // Actif si j'ai un lot ouvert dans cet objet : il reprend le plus récemment saisi.
+    // Moins restrictif : sans lot ouvert à mon nom, la même icône démarre un nouveau lot sur cet objet.
+    // Grisée seulement pour un objet clôturé (plus de récolte).
     const monLot = monLotObjet(op);
-    const rep = boutonIcone('edit_note', monLot ? `Reprendre la saisie · ${monLot.id}${monLot.titre ? ' · ' + monLot.titre : ''}`
-      : `Aucun lot ouvert à votre nom dans ${op.code}`, () => { if (monLot) { etat.depuisMesLots = false; ouvrirLot(monLot); } });
-    if (!monLot) rep.setAttribute('disabled', '');
+    const actif = op.statut === 'Active';
+    const rep = boutonIcone('edit_note',
+      !actif ? `${op.code} clôturé : plus de saisie`
+      : monLot ? `Reprendre la saisie · ${monLot.id}${monLot.titre ? ' · ' + monLot.titre : ''}`
+      : `Saisir : nouveau lot dans ${op.code}`,
+      () => {
+        if (!actif) return;
+        if (monLot) { etat.depuisMesLots = false; ouvrirLot(monLot); } else ouvrirNouveauLot(op);
+      });
+    if (!actif) rep.setAttribute('disabled', '');
     a.append(boutonIcone('inventory_2', `Lots de ${op.code}`, () => ouvrirOperation(op, 'lots')), rep,
              boutonIcone('delete', `Supprimer ${op.code}`, () => supprimerCollecte(op)));
     tr.appendChild(a);
