@@ -5,10 +5,10 @@
 <title>COS - Contrôle des signatures (prototype)</title>
 <meta name="claude:search" content="Prototype cliquable d'une application de back-office de contrôle des signatures pour initiatives et référendums. On y déclare une collecte, désigne mandataire, suppléant et membres du comité, génère l'avis officiel, ouvre des lots et saisit des signatures papier en recherchant chaque signataire dans un registre électoral fictif, au clavier. Interface d'administration sobre à tiroir latéral, tableaux et formulaires Material.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="css/font-roboto.css?v=6.2">
-<link rel="stylesheet" href="css/sidp-base.css?v=6.2">
-<link rel="stylesheet" href="css/cos-v6.css?v=6.2">
-<link rel="stylesheet" href="css/bandeau.css?v=6.2">
+<link rel="stylesheet" href="css/font-roboto.css?v=6.3">
+<link rel="stylesheet" href="css/sidp-base.css?v=6.3">
+<link rel="stylesheet" href="css/cos-v6.css?v=6.3">
+<link rel="stylesheet" href="css/bandeau.css?v=6.3">
 </head>
 <body>
 
@@ -330,19 +330,13 @@
             </div>
           </div>
         </section>
-        <section class="section-carte" id="ec-bloc-origine">
-          <h2 class="titre-section">Origine du comité</h2>
-          <div class="carte">
-            <div class="panneau champs-pile">
-              <div class="radios">
-                <sidp-radio name="origine-comite" value="nouveau" label="Nouveau comité" checked></sidp-radio>
-                <sidp-radio name="origine-comite" value="existant" label="Reprendre un comité existant"></sidp-radio>
-              </div>
-              <sidp-select outlined label="Comité à reprendre" id="ec-source" class="masquee"></sidp-select>
-              <div class="masquee" id="ec-source-aide"><span class="aide-champ">Les membres et leurs rôles sont copiés ; la collecte reste indépendante.</span></div>
-            </div>
-          </div>
-        </section>
+        <!-- v6 (atelier) : « Origine du comité » supprimé ; on crée toujours un nouveau comité. Éléments gardés masqués
+             pour le code existant. -->
+        <div class="masquee" id="ec-bloc-origine">
+          <sidp-radio name="origine-comite" value="nouveau" label="Nouveau comité" checked></sidp-radio>
+          <sidp-select outlined label="Comité à reprendre" id="ec-source"></sidp-select>
+          <div id="ec-source-aide"></div>
+        </div>
         <section class="section-carte" id="ec-bloc-objets">
           <h2 class="titre-section">Objets <span class="sous">soutenus par ce comité</span></h2>
           <div class="carte">
@@ -653,7 +647,7 @@
             <h2>Identité</h2>
             <div id="pp-icare">
               <sidp-text-field outlined leading-icon="person_search" id="pp-recherche"
-                               label="Rechercher dans ICARE" placeholder="Nom, prénom ou date de naissance"></sidp-text-field>
+                               label="Rechercher dans ICARE" placeholder="Nom, prénom ou adresse"></sidp-text-field>
               <ul class="suggestions" id="pp-resultats"></ul>
               <sidp-button type="button" icon="edit" id="pp-manuel-lien">Pas dans ICARE ? Saisir à la main</sidp-button>
             </div>
@@ -668,10 +662,10 @@
             <div id="pp-manuel" class="masquee pile">
               <sidp-text-field outlined label="Prénom" id="pp-prenom"></sidp-text-field>
               <sidp-text-field outlined label="Nom" id="pp-nom"></sidp-text-field>
-              <sidp-text-field outlined label="Date de naissance" id="pp-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
-              <sidp-text-field outlined label="Rue et numéro" id="pp-rue"></sidp-text-field>
-              <sidp-text-field outlined label="NPA" id="pp-npa"></sidp-text-field>
-              <sidp-text-field outlined label="Localité" id="pp-localite"></sidp-text-field>
+              <p class="aide-champ">Seulement pour un membre d'un comité fédéral, absent d'ICARE (hors canton).</p>
+              <sidp-text-field outlined type="textarea" rows="3" label="Adresse" id="pp-adresse" placeholder="Rue et numéro, NPA localité, pays"></sidp-text-field>
+              <div class="masquee"><sidp-text-field id="pp-naissance"></sidp-text-field><sidp-text-field id="pp-rue"></sidp-text-field>
+                <sidp-text-field id="pp-npa"></sidp-text-field><sidp-text-field id="pp-localite"></sidp-text-field></div>
             </div>
           </section>
 
@@ -1030,7 +1024,8 @@
         <sidp-select outlined label="Rôle à l'ajout" id="np-role-ajout"></sidp-select>
         <sidp-text-field outlined leading-icon="person_search" label="Nom" id="np-r-nom"></sidp-text-field>
         <sidp-text-field outlined label="Prénom" id="np-r-prenom"></sidp-text-field>
-        <sidp-text-field outlined label="Date de naissance" id="np-r-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
+        <!-- v6 (atelier) : recherche ICARE par nom, prénom et adresse ; plus de date de naissance. -->
+        <sidp-text-field outlined label="Adresse" id="np-r-naissance" placeholder="Rue, NPA ou localité"></sidp-text-field>
       </div>
       <ul class="suggestions" id="np-resultats"></ul>
       <sidp-button type="button" icon="edit" id="np-manuel-lien">Pas dans ICARE ? Saisir à la main</sidp-button>
@@ -1044,14 +1039,14 @@
       <p class="note-icare">Identité et adresse viennent d'ICARE : elles ne se modifient pas ici.</p>
     </div>
     <div id="np-manuel" class="masquee">
-      <p class="modale-sous-titre" id="np-manuel-aide">Saisie manuelle, par exemple pour un membre de comité fédéral domicilié hors canton. Ses droits ne sont pas contrôlés.</p>
+      <!-- v6 (atelier) : hors ICARE seulement en portée fédérale (personnes hors canton) : nom, prénom, adresse libre. -->
+      <p class="modale-sous-titre" id="np-manuel-aide">Portée fédérale : membre hors du canton, absent d'ICARE. Collez l'adresse telle quelle ; ses droits ne sont pas contrôlés.</p>
       <div class="champs">
-        <sidp-text-field outlined label="Prénom" id="np-prenom"></sidp-text-field>
         <sidp-text-field outlined label="Nom" id="np-nom"></sidp-text-field>
-        <sidp-text-field outlined label="Date de naissance" id="np-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
-        <sidp-text-field outlined label="Rue et numéro" id="np-rue"></sidp-text-field>
-        <sidp-text-field outlined label="NPA" id="np-npa"></sidp-text-field>
-        <sidp-text-field outlined label="Localité" id="np-localite"></sidp-text-field>
+        <sidp-text-field outlined label="Prénom" id="np-prenom"></sidp-text-field>
+        <sidp-text-field outlined type="textarea" rows="3" label="Adresse" id="np-adresse" placeholder="Rue et numéro, NPA localité, pays"></sidp-text-field>
+        <div class="masquee"><sidp-text-field id="np-naissance"></sidp-text-field><sidp-text-field id="np-rue"></sidp-text-field>
+          <sidp-text-field id="np-npa"></sidp-text-field><sidp-text-field id="np-localite"></sidp-text-field></div>
       </div>
     </div>
     <div id="np-contact" class="masquee bloc-modale">
@@ -1105,12 +1100,12 @@
   <sidp-button slot="action" type="button" id="btn-annuler-ligne">Annuler</sidp-button>
 </sidp-snackbar>
 
-<script type="module" src="js/index.js?v=6.2"></script>
-<script type="module" src="js/editeur-texte.js?v=6.2"></script>
-<script type="module" src="js/disposition-v6.js?v=6.2"></script>
-<script type="module" src="js/boutons-v6.js?v=6.2"></script>
-<script type="module" src="js/cos-v6.js?v=6.2"></script>
-<script type="module" src="js/totaux-v6.js?v=6.2"></script>
-<script type="module" src="js/versions.js?v=6.2"></script>
+<script type="module" src="js/index.js?v=6.3"></script>
+<script type="module" src="js/editeur-texte.js?v=6.3"></script>
+<script type="module" src="js/disposition-v6.js?v=6.3"></script>
+<script type="module" src="js/boutons-v6.js?v=6.3"></script>
+<script type="module" src="js/cos-v6.js?v=6.3"></script>
+<script type="module" src="js/totaux-v6.js?v=6.3"></script>
+<script type="module" src="js/versions.js?v=6.3"></script>
 </body>
 </html>

@@ -2,7 +2,8 @@
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const mille = v => v.toLocaleString('fr-CH').replace(/[  ]/g, '’');
+// v6 : un seuil peut être absent (facultatif en fédéral) : « — ».
+const mille = v => v == null || Number.isNaN(v) ? '—' : v.toLocaleString('fr-CH').replace(/[  ]/g, '’');
 const sansAccent = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // ---------------------------------------------------------------- dates
@@ -891,8 +892,12 @@ function majCalculs(type, portee, commune) {
   $('#f-fin-retablir').classList.toggle('masquee', !b.finManuelle || !fin);
 
   const parComite = !(unique(type) || type === 'REF');
-  $('#f-seuil').setAttribute('label', parComite ? 'Signatures requises par comité' : 'Signatures requises');
+  // v6 (atelier) : obligatoire en cantonal et communal, facultatif en fédéral (décompte de la Chancellerie fédérale).
+  const fed = portee === 'FED';
+  $('#f-seuil').setAttribute('label', (parComite ? 'Signatures requises par comité' : 'Signatures requises') + (fed ? ' (facultatif)' : ''));
+  $('#f-seuil').toggleAttribute('required', !fed);
   if (!b.seuilManuel) $('#f-seuil').value = mille(req);
+  if (fed) $('#f-seuil').error = '';
   const source = portee === 'FED' ? 'décompte de la Chancellerie fédérale' : 'valeur fictive, en attendant ICARE';
   const calculSeuil = `${nature({ type, portee }).toLowerCase()}${portee === 'COM' && commune ? ' à ' + commune : ''} = ${mille(req)}${parComite ? ' par comité' : ''} (${source})`;
   $('#f-seuil-calcul').textContent = (b.seuilManuel ? 'Modifié. Calcul : ' : 'Calcul : ') + calculSeuil;
@@ -911,7 +916,8 @@ function finModifiee() {
 function seuilModifie() {
   const b = etat.brouillon;
   const n = parseInt(($('#f-seuil').value || '').replace(/\D/g, ''), 10);
-  b.seuilManuel = !Number.isNaN(n) && n !== b.auto?.seuil;
+  // v6 : un champ vidé reste vide (facultatif en fédéral ; signalé à l'enregistrement sinon).
+  b.seuilManuel = Number.isNaN(n) || n !== b.auto?.seuil;
   majFormulaire();
 }
 
@@ -1073,8 +1079,15 @@ function enregistrerCollecte() {
     : type === 'PP' ? `Prises de position pour la votation du ${longue($('#f-votation').value)}`
     : `Listes de candidats - ${$('#f-election').value.trim()}`;
   const seuilSaisi = parseInt(($('#f-seuil').value || '').replace(/\D/g, ''), 10);
+  // v6 : vide autorisé seulement en fédéral.
+  if (Number.isNaN(seuilSaisi) && portee !== 'FED') {
+    $('#f-seuil').error = 'Obligatoire en portée cantonale et communale';
+    $('#f-seuil').focus();
+    return;
+  }
+  $('#f-seuil').error = '';
   const champs = { commune, intitule, publication: pub, fin: depuisCourte($('#f-fin').value) || finDeRecolte(type, portee, pub),
-    seuil: Number.isNaN(seuilSaisi) ? seuil(type, portee, commune) : seuilSaisi,
+    seuil: Number.isNaN(seuilSaisi) ? null : seuilSaisi,
     lienWeb: $('#f-lien-web').value || '', pj: b.pdf, pjTaille: b.pdfTaille, texte: $('#f-texte').value || '' };
   if (type === 'PP') Object.assign(champs, { votation: $('#f-votation').value, objets: b.objets });
 
@@ -1130,7 +1143,7 @@ function preparerEditionCollecte() {
   $('#ec-enregistrer').textContent = c ? 'Enregistrer' : 'Créer le comité';
   $('#ec-supprimer').classList.toggle('masquee', !c || unique(op.type));
   // Reprendre un comité existant : seulement à la création.
-  $('#ec-bloc-origine').classList.toggle('masquee', !!c);
+  $('#ec-bloc-origine').classList.add('masquee');   // v6 : toujours un nouveau comité
   poserRadio('origine-comite', 'nouveau');
   $('#ec-source').classList.add('masquee'); $('#ec-source-aide').classList.add('masquee');
   const sources = COLLECTES.filter(x => x.personnes.length && x.op !== op || (x.op === op && x !== c && x.personnes.length));
@@ -1259,14 +1272,15 @@ function dessinerOperation() {
                el('span', 'kpi-detail', `${mille(op.seuil)} signatures valides requises par comité`));
   } else {
     const t = totalValides(op);
-    const pr = el('sidp-linear-progress'); pr.setAttribute('value', Math.min(1, t / op.seuil).toFixed(2));
+    const pr = el('sidp-linear-progress'); pr.setAttribute('value', op.seuil ? Math.min(1, t / op.seuil).toFixed(2) : '0');
     tot.append(el('span', 'kpi-label', cols.length > 1 ? `Signatures valides · somme des ${cols.length} comités` : 'Signatures valides'),
                el('span', 'kpi-valeur', mille(t)),
-               el('span', 'kpi-detail', `sur ${mille(op.seuil)} requises (${Math.round(t / op.seuil * 100)} %)`), pr);
+               el('span', 'kpi-detail', op.seuil ? `sur ${mille(op.seuil)} requises (${Math.round(t / op.seuil * 100)} %)` : 'Seuil non saisi (décompte de la Chancellerie fédérale)'));
+    if (op.seuil) tot.appendChild(pr);
   }
 
   // Aboutissement d'un référendum à plusieurs comités : désigner le mandataire commun.
-  const ab = op.type === 'REF' && cols.length > 1 && totalValides(op) >= op.seuil;
+  const ab = op.type === 'REF' && cols.length > 1 && !!op.seuil && totalValides(op) >= op.seuil;
   $('#o-abouti').classList.toggle('masquee', !ab);
   if (ab) {
     $('#o-abouti-texte').textContent = op.mandataireCommun
@@ -1279,7 +1293,7 @@ function dessinerOperation() {
     ['Type', typeBadge(op)], ['Circonscription', circonscription(op)],
     ...(op.votation ? [['Votation', longue(op.votation)]] : []),
     ['Publication', longue(op.publication)], ['Fin de récolte', longue(op.fin)],
-    ['Seuil', mille(op.seuil) + (parComite ? ' par comité' : '')],
+    ['Seuil', op.seuil ? mille(op.seuil) + (parComite ? ' par comité' : '') : '— (facultatif en fédéral)'],
     ['Lien web', op.lienWeb || '—'], ['Pièce jointe', op.pj || '—'],
   ];
   // Chaque information : libellé au-dessus, valeur en dessous, sur une ligne (coupée au besoin).
@@ -1447,11 +1461,11 @@ function dessinerCollecte() {
   const tot = $('#d-total'); tot.textContent = '';
   const somme = collectesDe(c.op).length > 1 && c.type === 'REF';
   const pr = el('sidp-linear-progress');
-  pr.setAttribute('value', Math.min(1, (somme ? totalValides(c.op) : c.valides) / c.seuil).toFixed(2));
+  pr.setAttribute('value', c.seuil ? Math.min(1, (somme ? totalValides(c.op) : c.valides) / c.seuil).toFixed(2) : '0');
   tot.append(el('span', 'kpi-label', 'Signatures valides'), el('span', 'kpi-valeur', mille(c.valides)),
     el('span', 'kpi-detail', somme
       ? `opération : ${mille(totalValides(c.op))} sur ${mille(c.seuil)} requises`
-      : `sur ${mille(c.seuil)} requises (${Math.round(c.valides / c.seuil * 100)} %)`), pr);
+      : c.seuil ? `sur ${mille(c.seuil)} requises (${Math.round(c.valides / c.seuil * 100)} %)` : 'Seuil non saisi'), pr);
   // L'opération parente ouvre la grille : on sait toujours dans quelle opération on est.
   const infos = [
     ['Opération', lien], ['Type', typeBadge(c.op)],
@@ -1717,9 +1731,14 @@ function confirmerRattacher() {
 // Modale personne, la même partout.
 // Création : d'abord ICARE, la saisie manuelle en dernier recours.
 // Édition : une personne ICARE ne change que ses compléments ; une saisie manuelle change tout.
+// v6 : saisie hors ICARE seulement en portée fédérale. Portée du comité en cours (formulaire de comité ou de création).
+function porteeModale() {
+  if (etat.modale?.contexte !== 'collecte') return null;
+  return etat.brouillon?.portee || valeurRadio('portee') || etat.collecte?.op?.portee || null;
+}
 function ouvrirModalePersonne({ mode, contexte, pid }) {
   etat.modale = { mode, contexte, pid: pid || null };
-  for (const id of ['#np-r-nom', '#np-r-prenom', '#np-r-naissance', '#np-prenom', '#np-nom', '#np-naissance', '#np-rue', '#np-npa', '#np-localite', '#np-email', '#np-tel']) {
+  for (const id of ['#np-r-nom', '#np-r-prenom', '#np-r-naissance', '#np-prenom', '#np-nom', '#np-naissance', '#np-adresse', '#np-rue', '#np-npa', '#np-localite', '#np-email', '#np-tel']) {
     $(id).value = ''; $(id).error = '';
   }
   $('#np-resultats').textContent = '';
@@ -1730,6 +1749,9 @@ function ouvrirModalePersonne({ mode, contexte, pid }) {
     : contexte === 'collecte' ? 'Terminer' : 'Ajouter à la base';
   $('#np-titre').textContent = edition ? `Modifier ${nomComplet(p)}` : contexte === 'collecte' ? 'Ajouter au comité' : 'Nouvelle personne';
   majAideRecherche();
+  // Lien « Pas dans ICARE ? » : en fédéral seulement (depuis un comité) ; depuis la base, il reste avec la mention.
+  const pm = porteeModale();
+  $('#np-manuel-lien').classList.toggle('masquee', !!pm && pm !== 'FED');
   $('#np-icare').classList.toggle('masquee', edition);
   $('#np-choix').classList.toggle('masquee', !(edition && !p.manuel));
   $('#np-changer').classList.toggle('masquee', edition);
@@ -1741,10 +1763,7 @@ function ouvrirModalePersonne({ mode, contexte, pid }) {
   if (edition) { etat.modale.roles = rattachements(pid).map(r => ({ c: r.c, role: r.role })); dessinerRolesModale(); }
   if (edition) {
     if (p.manuel) {
-      $('#np-prenom').value = p.prenom; $('#np-nom').value = p.nom; $('#np-naissance').value = p.naissance || '';
-      // Les saisies anciennes n'ont qu'une adresse d'un bloc : « rue, NPA localité ».
-      const [, rue = p.adresse, npa = '', localite = ''] = /^(.*),\s*(\d{4,5})\s+(.+)$/.exec(p.adresse) || [];
-      $('#np-rue').value = p.rue ?? rue; $('#np-npa').value = p.npa ?? npa; $('#np-localite').value = p.localite ?? localite;
+      $('#np-prenom').value = p.prenom; $('#np-nom').value = p.nom; $('#np-adresse').value = p.adresse || '';
     } else $('#np-choix-texte').textContent = `${nomComplet(p)} · ${p.naissance} · ${p.adresse}, ${p.commune}`;
     $('#np-email').value = p.email || ''; $('#np-tel').value = p.tel || '';
   } else {
@@ -1808,13 +1827,15 @@ function majRoleAjout() {
 function chercherNouvelle() {
   const nom = sansAccent(($('#np-r-nom').value || '').trim());
   const prenom = sansAccent(($('#np-r-prenom').value || '').trim());
-  const nais = ($('#np-r-naissance').value || '').trim();
+  // v6 : le 3e champ est l'adresse (rue, NPA ou localité), plus la date de naissance.
+  const adr = sansAccent(($('#np-r-naissance').value || '').trim());
+  const nais = adr;
   const ul = $('#np-resultats');
   ul.textContent = '';
   if (nom.length < 2 && prenom.length < 2 && nais.length < 2) return;
   const enSerie = etat.modale.contexte === 'collecte';
   const correspond = p => (!nom || sansAccent(p.nom).startsWith(nom)) && (!prenom || sansAccent(p.prenom).startsWith(prenom))
-                       && (!nais || (p.naissance || '').startsWith(nais));
+                       && (!adr || sansAccent(`${p.adresse || ''} ${p.commune || ''}`).includes(adr));
   const deja = new Set(enSerie ? etat.brouillon.personnes.map(x => x.pid) : []);
   const base = enSerie ? [...BASE].map(trouver).filter(correspond) : [];
   const icare = REGISTRE.filter(p => correspond(p) && !(enSerie && BASE.has(p.id)) && !(enSerie && p.statut === 'ER'));
@@ -1824,7 +1845,7 @@ function chercherNouvelle() {
     const qui = el('span', 'qui');
     const titre = el('strong', '', `${p.nom} ${p.prenom}`);
     if (enSerie) titre.appendChild(el('span', 'origine ' + origine, origine === 'base' ? 'Dans la base' : 'ICARE'));
-    qui.append(titre, el('span', '', [p.naissance, p.manuel ? p.adresse : `${p.adresse}, ${p.commune}`].filter(Boolean).join(' · ')));
+    qui.append(titre, el('span', '', p.manuel ? p.adresse : `${p.adresse}, ${p.commune}`));
     for (const d of enSerie ? doublons(p.id) : []) {
       const w = el('span', 'doublon');
       w.append(el('sidp-icon', '', 'warning'), d.texte);
@@ -1894,8 +1915,8 @@ function saisieManuelle() {
   if (q) $('#np-nom').value = q.charAt(0).toUpperCase() + q.slice(1);
   const pr = ($('#np-r-prenom').value || '').trim();
   if (pr) $('#np-prenom').value = pr.charAt(0).toUpperCase() + pr.slice(1);
-  $('#np-naissance').value = $('#np-r-naissance').value || '';
-  setTimeout(() => $('#np-prenom').focus(), 50);
+  $('#np-adresse').value = $('#np-r-naissance').value || '';
+  setTimeout(() => $('#np-nom').focus(), 50);
 }
 
 function enregistrerModale() {
@@ -1908,10 +1929,10 @@ function enregistrerModale() {
   const manuel = pid === 'manuel' || trouver(pid)?.manuel;
   if (manuel) {
     if (!v('#np-nom')) { $('#np-nom').error = 'Saisissez le nom'; return; }
-    const adresse = [v('#np-rue'), [v('#np-npa'), v('#np-localite')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const p = pid === 'manuel' ? creerManuel(v('#np-prenom'), v('#np-nom'), adresse, v('#np-naissance')) : trouver(pid);
-    Object.assign(p, { prenom: v('#np-prenom'), nom: v('#np-nom'), naissance: v('#np-naissance'), adresse,
-                       rue: v('#np-rue'), npa: v('#np-npa'), localite: v('#np-localite') });
+    // v6 : une adresse d'un seul bloc, collée telle quelle (pas de date de naissance).
+    const adresse = v('#np-adresse').replace(/\s*\n\s*/g, ', ');
+    const p = pid === 'manuel' ? creerManuel(v('#np-prenom'), v('#np-nom'), adresse, '') : trouver(pid);
+    Object.assign(p, { prenom: v('#np-prenom'), nom: v('#np-nom'), naissance: '', adresse, rue: undefined, npa: undefined, localite: undefined });
     pid = p.id;
   }
   Object.assign(trouver(pid), { email: v('#np-email'), tel: v('#np-tel') });
@@ -1945,7 +1966,7 @@ function ouvrirPagePersonne(pid = null) {
 function preparerPagePersonne() {
   const { pid } = etat.pp;
   const p = pid ? trouver(pid) : null;
-  for (const id of ['#pp-recherche', '#pp-prenom', '#pp-nom', '#pp-naissance', '#pp-rue', '#pp-npa', '#pp-localite', '#pp-email', '#pp-tel']) {
+  for (const id of ['#pp-recherche', '#pp-prenom', '#pp-nom', '#pp-naissance', '#pp-adresse', '#pp-rue', '#pp-npa', '#pp-localite', '#pp-email', '#pp-tel']) {
     $(id).value = ''; $(id).error = '';
   }
   $('#pp-resultats').textContent = '';
@@ -1958,6 +1979,7 @@ function preparerPagePersonne() {
     $('#pp-prenom').value = p.prenom; $('#pp-nom').value = p.nom; $('#pp-naissance').value = p.naissance || '';
     const [, rue = p.adresse, npa = '', localite = ''] = /^(.*),\s*(\d{4,5})\s+(.+)$/.exec(p.adresse) || [];
     $('#pp-rue').value = p.rue ?? rue; $('#pp-npa').value = p.npa ?? npa; $('#pp-localite').value = p.localite ?? localite;
+    $('#pp-adresse').value = p.adresse || '';
   }
   if (p) { $('#pp-email').value = p.email || ''; $('#pp-tel').value = p.tel || ''; }
   majIdentitePage();
@@ -2022,10 +2044,9 @@ function ppEnregistrer() {
   let id = choix;
   if (choix === 'manuel' || trouver(choix)?.manuel) {
     if (!v('#pp-nom')) { $('#pp-nom').error = 'Saisissez le nom'; $('#pp-nom').focus(); return; }
-    const adresse = [v('#pp-rue'), [v('#pp-npa'), v('#pp-localite')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const p = choix === 'manuel' ? creerManuel(v('#pp-prenom'), v('#pp-nom'), adresse, v('#pp-naissance')) : trouver(choix);
-    Object.assign(p, { prenom: v('#pp-prenom'), nom: v('#pp-nom'), naissance: v('#pp-naissance'), adresse,
-                       rue: v('#pp-rue'), npa: v('#pp-npa'), localite: v('#pp-localite') });
+    const adresse = v('#pp-adresse').replace(/\s*\n\s*/g, ', ');
+    const p = choix === 'manuel' ? creerManuel(v('#pp-prenom'), v('#pp-nom'), adresse, '') : trouver(choix);
+    Object.assign(p, { prenom: v('#pp-prenom'), nom: v('#pp-nom'), naissance: '', adresse, rue: undefined, npa: undefined, localite: undefined });
     id = p.id;
   }
   Object.assign(trouver(id), { email: v('#pp-email'), tel: v('#pp-tel') });
