@@ -17,22 +17,27 @@ Lien officiel (tenu par Yann) : https://claude.ai/artifact/T25bZijHmcEcEGUNfhdK7
 Chaque version a ses propres fichiers (`js/cos-v5.js`, `css/cos-v5.css`, `js/boutons-v5.js`…). La liste des
 versions du bandeau est dans `js/versions.js`. `js/index.js` et `css/sidp-*.css` = librairie SIDP : ne pas modifier.
 
-## Travailler dessus avec Claude (Alexis)
+## Travailler dessus avec Claude
 
-1. Ajouter le skill **prototype-html-sidp** à son compte Claude (fichier fourni par Yann) : il apporte nos
-   conventions et les pièges connus de la librairie.
-2. Ouvrir une conversation où Claude peut exécuter du code, joindre ce zip et écrire par exemple :
+Personne n'a besoin d'utiliser Git soi-même : c'est Claude qui récupère, enregistre et propose les changements.
 
-   > Voici le prototype COS. Décompresse-le et lis le README. Publie-moi la version 5 comme artifact à mon nom.
-   > Ensuite, dans la v5, ajoute une colonne « Date de l'élection » à la liste des candidats, en suivant le skill
-   > prototype-html-sidp.
+**Une seule fois :** un compte GitHub invité comme collaborateur sur ce dépôt ; GitHub connecté dans Claude ;
+le skill **prototype-html-sidp** ajouté à son compte (fichier fourni par Yann).
 
-3. Règles de travail :
-   - travailler **uniquement dans la version en préparation** (v5), ou demander une v6 pour une piste nouvelle ;
-   - **monter le numéro de build** à chaque publication (`?v=5.4` sur toutes les ressources de `v5.html`) ;
-   - pour une question de conception, demander « sans coder » : Claude propose des options sans toucher aux fichiers ;
-   - à la fin, demander à Claude un **zip du dossier** et la **liste des fichiers modifiés**, et l'envoyer à Yann,
-     qui reporte les changements validés sur le lien officiel.
+**Pour proposer un changement**, écrire par exemple :
+
+> Récupère le dépôt ge-yannroy/COS-SIDP-prototype. Dans la v5, ajoute une colonne « Date de l'élection » à la liste
+> des candidats, en suivant le skill prototype-html-sidp. Vérifie avec les tests, publie-moi un aperçu, puis propose
+> le changement à Yann.
+
+Claude crée alors une branche à votre nom, fait la modification, la vérifie, publie un aperçu sur un lien à vous et
+ouvre une demande de fusion (pull request). Yann relit, fusionne dans `main` et republie le lien officiel.
+
+**Règles de travail**
+- ne jamais pousser directement sur `main` : toujours une branche et une demande de fusion ;
+- travailler **uniquement dans la version en préparation** (v5), ou demander une v6 pour une piste nouvelle ;
+- **monter le numéro de build** à chaque publication (`?v=5.4` sur toutes les ressources de `v5.html`) ;
+- pour une question de conception, demander « sans coder » : Claude propose des options sans toucher aux fichiers.
 
 ## Vérifier
 
