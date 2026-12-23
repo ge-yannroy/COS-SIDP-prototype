@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>COS - Contrôle des signatures (prototype v1)</title>
+<meta name="claude:search" content="Prototype cliquable d'une application de back-office de contrôle des signatures pour initiatives, référendums, prises de position et listes de candidatures. On y crée un contrôle, ouvre des lots et saisit des signatures papier en recherchant chaque signataire dans un registre électoral fictif, au clavier. Interface d'administration sobre à tiroir latéral, tableaux et formulaires Material.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/font-roboto.css">
+<link rel="stylesheet" href="css/sidp-base.css">
+<link rel="stylesheet" href="css/tableau.css">
+<link rel="stylesheet" href="css/cos-v1.css">
+<link rel="stylesheet" href="css/bandeau.css">
+</head>
+<body>
+
+<sidp-app-shell app-title="COS - CONTRÔLE DES SIGNATURES">
+
+  <sidp-icon-button slot="app-bar-actions" id="btn-questions"
+                    title="Afficher les questions ouvertes de l'atelier">
+    <sidp-icon>help</sidp-icon>
+  </sidp-icon-button>
+  <sidp-icon-button slot="app-bar-actions" title="Profil">
+    <sidp-icon>account_circle</sidp-icon>
+  </sidp-icon-button>
+
+  <sidp-list slot="app-nav-drawer">
+    <sidp-list-item text="Contrôles" data-vue="controles" selected>
+      <sidp-icon slot="start">fact_check</sidp-icon>
+    </sidp-list-item>
+    <sidp-list-item text="Mes lots" data-vue="lots">
+      <sidp-icon slot="start">inventory_2</sidp-icon>
+    </sidp-list-item>
+  </sidp-list>
+
+  <main>
+
+    <!-- ============ Contrôles ============ -->
+    <section id="vue-controles" class="vue active">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item>Contrôles</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete">
+        <h1><sidp-icon>fact_check</sidp-icon> Contrôles</h1>
+        <div class="actions">
+          <sidp-button filled icon="add" type="button" id="btn-creer">Créer un contrôle</sidp-button>
+        </div>
+      </div>
+
+      <div class="question">
+        <sidp-icon>help</sidp-icon>
+        <span><strong>Cycle de vie du contrôle</strong> (en préparation, actif, désactivé, clôturé) :
+          à définir en atelier, comme le demande le cahier des charges.</span>
+      </div>
+
+      <div class="filtres">
+        <sidp-chip-set id="filtres-statut">
+          <sidp-chip filter selected label="Tous" data-statut=""></sidp-chip>
+          <sidp-chip filter label="Actifs" data-statut="Actif"></sidp-chip>
+          <sidp-chip filter label="En préparation" data-statut="En préparation"></sidp-chip>
+          <sidp-chip filter label="Désactivés" data-statut="Désactivé"></sidp-chip>
+        </sidp-chip-set>
+        <span class="sous" id="resume-controles"></span>
+      </div>
+
+      <div class="carte">
+        <div class="table-container">
+          <table id="tableau-controles" data-tableau>
+            <thead><tr>
+              <th data-tri data-filtre>Type</th>
+              <th data-tri data-filtre>Portée</th>
+              <th data-tri>Intitulé</th>
+              <th data-tri>Récolte</th>
+              <th>Signatures valides</th>
+              <th data-tri data-filtre>Statut</th>
+              <th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="mention">Prototype de co-conception. Toutes les données sont fictives.</p>
+    </section>
+
+    <!-- ============ Créer un contrôle ============ -->
+    <section id="vue-creation" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="controles">Contrôles</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item>Nouveau contrôle</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete">
+        <h1><sidp-icon>add_circle</sidp-icon> Créer un contrôle</h1>
+      </div>
+
+      <div class="carte">
+        <form class="formulaire" id="formulaire" onsubmit="return false">
+
+          <div class="bloc">
+            <h2>Type et portée</h2>
+            <p class="aide">Ce choix détermine les champs demandés plus bas.</p>
+            <div class="groupe-radios">
+              <span class="radios-titre">Type de récolte</span>
+              <div class="radios" id="radios-type">
+                <sidp-radio name="type" value="IN" label="Initiative" checked></sidp-radio>
+                <sidp-radio name="type" value="REF" label="Référendum"></sidp-radio>
+                <sidp-radio name="type" value="POS" label="Prise de position"></sidp-radio>
+                <sidp-radio name="type" value="CAND" label="Liste de candidatures"></sidp-radio>
+              </div>
+            </div>
+            <div class="groupe-radios">
+              <span class="radios-titre">Portée</span>
+              <div class="radios" id="radios-portee">
+                <sidp-radio name="portee" value="FED" label="Fédérale"></sidp-radio>
+                <sidp-radio name="portee" value="CAN" label="Cantonale" checked></sidp-radio>
+                <sidp-radio name="portee" value="COM" label="Communale"></sidp-radio>
+                <sidp-radio name="portee" value="ICOM" label="Intercommunale"></sidp-radio>
+              </div>
+            </div>
+            <div class="champs" id="champ-commune" hidden>
+              <sidp-select outlined label="Commune">
+                <sidp-select-option value="vernier" selected><div slot="headline">Vernier</div></sidp-select-option>
+                <sidp-select-option value="lancy"><div slot="headline">Lancy</div></sidp-select-option>
+                <sidp-select-option value="meyrin"><div slot="headline">Meyrin</div></sidp-select-option>
+                <sidp-select-option value="carouge"><div slot="headline">Carouge</div></sidp-select-option>
+              </sidp-select>
+            </div>
+          </div>
+
+          <div class="bloc">
+            <h2>Objet</h2>
+            <div class="champs">
+              <sidp-text-field outlined class="large" label="Intitulé" id="f-intitule"
+                               placeholder="Titre de l'initiative ou intitulé de la loi"></sidp-text-field>
+              <sidp-text-field outlined label="N° de la loi ou de l'arrêté" data-pour="REF"
+                               placeholder="ex. L 13542"></sidp-text-field>
+              <sidp-date-picker label="Date de la loi ou de l'arrêté" data-pour="REF"></sidp-date-picker>
+              <sidp-text-field outlined label="Votation associée" data-pour="POS"></sidp-text-field>
+              <sidp-text-field outlined label="Élection associée" data-pour="CAND"></sidp-text-field>
+            </div>
+          </div>
+
+          <div class="bloc">
+            <h2>Récolte</h2>
+            <div class="champs">
+              <sidp-date-picker label="Date de lancement"></sidp-date-picker>
+              <sidp-date-picker label="Date de dépôt"></sidp-date-picker>
+              <sidp-date-picker label="Délai de récolte"></sidp-date-picker>
+              <sidp-text-field outlined type="integer" label="Minimum de signatures" id="f-minimum"
+                               supporting-text="Calculé selon le corps électoral"></sidp-text-field>
+            </div>
+            <div class="question">
+              <sidp-icon>help</sidp-icon>
+              <span><strong>Une ou plusieurs dates de dépôt ?</strong> Aujourd'hui, une initiative
+                cantonale peut être déposée en trois fois, un référendum en deux.</span>
+            </div>
+            <div class="groupe-radios">
+              <span class="radios-titre">Ouverture à la saisie</span>
+              <div class="radios">
+                <sidp-radio name="activation" value="auto" label="Dès la création" checked></sidp-radio>
+                <sidp-radio name="activation" value="manuelle" label="Manuellement, plus tard"></sidp-radio>
+              </div>
+            </div>
+          </div>
+
+          <div class="bloc" id="bloc-comite">
+            <h2>Comité <span class="compteur-comite" id="compteur-comite"></span></h2>
+            <p class="aide" id="aide-comite"></p>
+            <div class="table-container">
+              <table class="dense" id="tableau-comite">
+                <thead><tr><th>Prénom</th><th>Nom</th><th>Adresse</th><th></th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="sous-tableau">
+              <sidp-button outlined icon="person_add" type="button" id="btn-membre">Ajouter un membre</sidp-button>
+            </div>
+          </div>
+
+          <div class="bloc">
+            <h2>Publication en ligne <span class="etiquette-r2">eCollecting, Release 2</span></h2>
+            <p class="aide">Ces champs ne servent qu'à la prestation citoyenne. Ils peuvent rester vides en Release 1.</p>
+            <div class="champs">
+              <sidp-text-field outlined class="large" type="textarea" rows="3"
+                               label="Bref exposé des motifs"></sidp-text-field>
+              <sidp-text-field outlined type="url" label="Lien vers la publication FAO"></sidp-text-field>
+              <sidp-text-field outlined type="url" label="Page web du comité"></sidp-text-field>
+            </div>
+          </div>
+        </form>
+        <div class="pied-formulaire">
+          <sidp-button type="button" data-aller="controles">Annuler</sidp-button>
+          <sidp-button filled type="button" id="btn-enregistrer">Créer le contrôle</sidp-button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Détail d'un contrôle ============ -->
+    <section id="vue-controle" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="controles">Contrôles</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item class="fil-controle">IN 203</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete">
+        <div>
+          <h1><sidp-icon>fact_check</sidp-icon> <span id="d-titre"></span></h1>
+          <span class="sous-titre" id="d-sous-titre"></span>
+        </div>
+        <div class="actions">
+          <sidp-button outlined icon="edit" type="button">Modifier</sidp-button>
+          <sidp-button outlined icon="block" type="button" id="btn-desactiver">Désactiver</sidp-button>
+          <sidp-button filled icon="add" type="button" id="btn-creer-lot">Créer un lot</sidp-button>
+        </div>
+      </div>
+
+      <div class="grille kpis" id="kpis"></div>
+
+      <div class="carte">
+        <sidp-tabs id="onglets-controle">
+          <sidp-primary-tab active aria-controls="panneau-lots">Lots</sidp-primary-tab>
+          <sidp-primary-tab aria-controls="panneau-infos">Informations</sidp-primary-tab>
+          <sidp-primary-tab aria-controls="panneau-rapports">Rapports</sidp-primary-tab>
+        </sidp-tabs>
+        <div id="onglets-controle-panels">
+          <div id="panneau-lots" role="tabpanel">
+            <div class="question dans-carte">
+              <sidp-icon>help</sidp-icon>
+              <span><strong>Qui crée les lots ?</strong> L'administrateur pour un opérateur, comme le prévoit
+                le cahier des charges, ou l'opérateur lui-même à l'arrivée des feuilles ? Le cycle de vie du lot reste à définir.</span>
+            </div>
+            <div class="table-container">
+              <table id="tableau-lots" data-tableau>
+                <thead><tr>
+                  <th data-tri>Lot</th>
+                  <th data-tri data-filtre>Opérateur·rice</th>
+                  <th class="number" data-tri>Feuilles</th>
+                  <th class="number" data-tri>Lignes</th>
+                  <th class="number" data-tri>Valides</th>
+                  <th data-tri data-filtre>Statut</th>
+                  <th data-tri>Ouvert le</th>
+                  <th></th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="panneau-infos" role="tabpanel" hidden>
+            <div class="panneau"><dl class="infos" id="d-infos"></dl></div>
+          </div>
+          <div id="panneau-rapports" role="tabpanel" hidden>
+            <div class="panneau">
+              <ul class="rapports">
+                <li><span><strong>Nombre de signatures en cours</strong>
+                  <span class="sous">Externe, pour le comité ou le mandataire</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+                <li><span><strong>Rapport intermédiaire</strong>
+                  <span class="sous">Interne : lots ouverts et fermés, feuilles, origine papier ou électronique</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+                <li><span><strong>Rapport complet final</strong>
+                  <span class="sous">Interne : valides, doublons, ajoutées, rejetées, refusées</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+                <li><span><strong>Liste de tous les signataires</strong>
+                  <span class="sous">Nominative, consultable par le mandataire et le public selon la loi cantonale</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Saisie ============ -->
+    <section id="vue-saisie" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="controles">Contrôles</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="controle" class="fil-controle">IN 203</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item id="fil-lot">Lot</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete">
+        <div>
+          <h1><sidp-icon>edit_note</sidp-icon> Saisie des signatures</h1>
+          <span class="sous-titre" id="s-contexte"></span>
+        </div>
+        <div class="actions">
+          <sidp-button outlined icon="note_add" type="button" id="btn-fermer-feuille">Fermer la feuille</sidp-button>
+          <sidp-button outlined icon="lock" type="button" id="btn-fermer-lot">Fermer le lot</sidp-button>
+        </div>
+      </div>
+
+      <div class="question">
+        <sidp-icon>help</sidp-icon>
+        <span><strong>Dans quel ordre l'opérateur lit-il la feuille ?</strong> La recherche part du nom,
+          puis de la date de naissance et de la commune, comme le prévoit le cahier des charges.
+          Faut-il reporter le numéro de la feuille papier pour la traçabilité ?</span>
+      </div>
+
+      <div class="saisie">
+        <div>
+          <div class="carte">
+            <div class="barre-titre">
+              <span class="intitule"><strong id="s-ligne">Ligne 1</strong>
+                <span class="sous">Rechercher le signataire dans le registre électoral</span></span>
+              <sidp-button type="button" icon="backspace" id="btn-effacer">Effacer</sidp-button>
+            </div>
+            <div class="recherche">
+              <sidp-text-field outlined leading-icon="search" label="Nom ou prénom" id="r-nom"
+                               supporting-text="2 ou 3 premières lettres"></sidp-text-field>
+              <sidp-text-field outlined label="Naissance" id="r-naissance"
+                               placeholder="JJ.MM.AAAA"></sidp-text-field>
+              <sidp-text-field outlined label="Commune" id="r-commune"
+                               supporting-text="2 ou 3 lettres"></sidp-text-field>
+            </div>
+            <div class="raccourcis">
+              <span><kbd>↑</kbd> <kbd>↓</kbd> parcourir les résultats</span>
+              <span><kbd>Entrée</kbd> choisir le signataire</span>
+              <span><kbd>Ctrl</kbd> + <kbd>Entrée</kbd> enregistrer la ligne</span>
+              <span><kbd>Échap</kbd> effacer</span>
+            </div>
+            <div class="table-container">
+              <table id="resultats" class="dense">
+                <thead><tr>
+                  <th>Nom</th><th>Prénom</th><th>Naissance</th><th>Adresse</th><th>Commune</th><th>Droits pour ce contrôle</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+              <div class="vide" id="resultats-vide">Saisissez au moins deux lettres ou une date de naissance.</div>
+            </div>
+          </div>
+
+          <div class="carte masquee" id="carte-qualification">
+            <div class="barre-titre">
+              <span class="intitule"><strong>Qualifier la ligne</strong>
+                <span class="sous">Proposition du système, modifiable par l'opérateur</span></span>
+            </div>
+            <div class="qualification">
+              <div class="personne" id="q-personne"></div>
+              <sidp-alert type="warning" id="q-alerte" class="masquee"><span id="q-alerte-texte"></span></sidp-alert>
+              <div class="radios" id="radios-qualif">
+                <sidp-radio name="qualif" value="validee" label="Validée"></sidp-radio>
+                <sidp-radio name="qualif" value="rejetee" label="Rejetée"></sidp-radio>
+                <sidp-radio name="qualif" value="refusee" label="Refusée"></sidp-radio>
+              </div>
+              <div class="bas">
+                <sidp-select outlined label="Motif" id="q-motif" class="masquee"
+                             supporting-text="Liste de l'ordonnance fédérale, à reprendre">
+                  <sidp-select-option value="donnees" selected><div slot="headline">Données invalides ou incomplètes</div></sidp-select-option>
+                  <sidp-select-option value="adresse"><div slot="headline">Adresse différente du registre</div></sidp-select-option>
+                  <sidp-select-option value="naissance"><div slot="headline">Date de naissance différente</div></sidp-select-option>
+                  <sidp-select-option value="main"><div slot="headline">Plusieurs lignes de la même main</div></sidp-select-option>
+                  <sidp-select-option value="signature"><div slot="headline">Signature manquante</div></sidp-select-option>
+                </sidp-select>
+                <span></span>
+                <sidp-button filled icon="check" type="button" id="btn-enregistrer-ligne">Enregistrer la ligne</sidp-button>
+              </div>
+            </div>
+          </div>
+
+          <div class="carte">
+            <div class="barre-titre">
+              <span class="intitule"><strong id="t-feuille">Feuille</strong>
+                <span class="sous" id="t-feuille-resume"></span></span>
+            </div>
+            <div class="table-container">
+              <table id="lignes" class="dense">
+                <thead><tr>
+                  <th class="number">N°</th><th>Nom</th><th>Prénom</th><th>Naissance</th><th>Commune</th><th>Statut</th><th>Motif</th><th></th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <aside class="carte compteurs" id="compteurs"></aside>
+      </div>
+    </section>
+
+    <!-- ============ Mes lots ============ -->
+    <section id="vue-lots" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item>Mes lots</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+      <div class="entete">
+        <h1><sidp-icon>inventory_2</sidp-icon> Mes lots</h1>
+      </div>
+      <div class="question">
+        <sidp-icon>help</sidp-icon>
+        <span><strong>Point d'entrée de l'opérateur :</strong> commence-t-il sa journée par ses lots ouverts,
+          ou par le contrôle concerné ?</span>
+      </div>
+      <div class="carte">
+        <div class="table-container">
+          <table id="tableau-mes-lots">
+            <thead><tr>
+              <th>Lot</th><th>Contrôle</th><th class="number">Feuilles</th><th class="number">Lignes</th><th>Statut</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</sidp-app-shell>
+
+<sidp-dialog id="modale-lot" modal>
+  <div slot="headline">Créer un lot</div>
+  <div slot="content">
+    <p class="modale-sous-titre">Le lot est l'unité de travail d'un opérateur. Son nom est généré par le système.</p>
+    <div class="champs">
+      <sidp-text-field outlined readonly label="Nom du lot" id="m-nom-lot"></sidp-text-field>
+      <sidp-select outlined label="Opérateur·rice" id="m-operateur">
+        <sidp-select-option value="Nadia R." selected><div slot="headline">Nadia R.</div></sidp-select-option>
+        <sidp-select-option value="Marc D."><div slot="headline">Marc D.</div></sidp-select-option>
+        <sidp-select-option value="Sophie L."><div slot="headline">Sophie L.</div></sidp-select-option>
+      </sidp-select>
+    </div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="m-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="m-creer">Créer et ouvrir la saisie</sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-dialog id="modale-membre" modal>
+  <div slot="headline">Ajouter un membre du comité</div>
+  <div slot="content">
+    <div class="champs">
+      <sidp-text-field outlined label="Prénom" id="mm-prenom"></sidp-text-field>
+      <sidp-text-field outlined label="Nom" id="mm-nom"></sidp-text-field>
+      <sidp-text-field outlined class="large" label="Adresse complète" id="mm-adresse"
+                       placeholder="Rue, numéro, code postal, localité"></sidp-text-field>
+    </div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="mm-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="mm-ajouter">Ajouter</sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-snackbar id="snackbar" text=""></sidp-snackbar>
+
+<script type="module" src="js/index.js"></script>
+<script type="module" src="js/tableau.js"></script>
+<script type="module" src="js/cos-v1.js"></script>
+
+<script type="module" src="js/versions.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>COS - Contrôle des signatures (prototype)</title>
+<meta name="claude:search" content="Prototype cliquable d'une application de back-office de contrôle des signatures pour initiatives et référendums. On y déclare une collecte, désigne mandataire, suppléant et membres du comité, génère l'avis officiel, ouvre des lots et saisit des signatures papier en recherchant chaque signataire dans un registre électoral fictif, au clavier. Interface d'administration sobre à tiroir latéral, tableaux et formulaires Material.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/font-roboto.css">
+<link rel="stylesheet" href="css/sidp-base.css">
+<link rel="stylesheet" href="css/cos-v2.css">
+<link rel="stylesheet" href="css/bandeau.css">
+</head>
+<body>
+
+<sidp-app-shell app-title="COS - CONTRÔLE DES SIGNATURES">
+
+  <sidp-icon-button slot="app-bar-actions" id="btn-questions"
+                    title="Afficher les questions ouvertes de l'atelier">
+    <sidp-icon>help</sidp-icon>
+  </sidp-icon-button>
+  <sidp-icon-button slot="app-bar-actions" title="Profil">
+    <sidp-icon>account_circle</sidp-icon>
+  </sidp-icon-button>
+
+  <sidp-list slot="app-nav-drawer">
+    <sidp-list-item text="Collectes" data-vue="collectes" selected>
+      <sidp-icon slot="start">how_to_vote</sidp-icon>
+    </sidp-list-item>
+    <sidp-list-item text="Personnes" data-vue="personnes">
+      <span slot="end" class="compteur-menu masquee" id="compteur-menu-personnes"></span>
+      <sidp-icon slot="start">group</sidp-icon>
+    </sidp-list-item>
+    <!-- Masqué le 15.12 : besoin non confirmé (question pour Alexis). -->
+    <sidp-list-item text="Mes lots" data-vue="lots" hidden>
+      <sidp-icon slot="start">inventory_2</sidp-icon>
+    </sidp-list-item>
+  </sidp-list>
+
+  <main>
+
+    <!-- ============ Collectes ============ -->
+    <section id="vue-collectes" class="vue active">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item>Collectes</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete">
+        <h1><sidp-icon>how_to_vote</sidp-icon> Collectes</h1>
+        <div class="actions">
+          <sidp-button filled icon="add" type="button" id="btn-creer">Nouvelle collecte</sidp-button>
+        </div>
+      </div>
+
+      <!-- Un seul encart pour tout ce qui demande une action : une ligne par type, qui mène à la liste filtrée. -->
+      <section class="carte a-traiter masquee" id="a-traiter">
+        <button type="button" class="a-traiter-entete" id="a-traiter-bascule" aria-expanded="false" aria-controls="liste-a-traiter">
+          <sidp-icon>notification_important</sidp-icon>
+          <strong>À traiter</strong>
+          <span class="a-traiter-resume" id="a-traiter-resume"></span>
+          <sidp-icon class="chevron">expand_more</sidp-icon>
+        </button>
+        <ul id="liste-a-traiter" hidden></ul>
+      </section>
+
+      <div class="question">
+        <sidp-icon>help</sidp-icon>
+        <span><strong>Statuts d'une collecte</strong> (en préparation, active, désactivée, clôturée) :
+          à définir. Le filtre « Actives uniquement » est coché par défaut, comme demandé le 14.12.</span>
+      </div>
+
+      <div class="carte barre-outils">
+        <sidp-text-field outlined leading-icon="search" id="recherche-collectes"
+                         label="Rechercher" placeholder="N°, intitulé ou nom d'une personne"></sidp-text-field>
+        <sidp-select outlined label="Type" id="filtre-type">
+          <sidp-select-option value="" selected><div slot="headline">Tous les types</div></sidp-select-option>
+          <sidp-select-option value="IN"><div slot="headline">Initiatives</div></sidp-select-option>
+          <sidp-select-option value="REF"><div slot="headline">Référendums</div></sidp-select-option>
+        </sidp-select>
+        <sidp-switch id="actives" selected label-after="Actives uniquement"></sidp-switch>
+        <sidp-chip-set id="filtre-alerte" class="masquee"></sidp-chip-set>
+      </div>
+
+      <div class="carte">
+        <div class="barre-titre">
+          <span class="intitule"><strong>Résultats</strong><span class="sous" id="resume-collectes"></span></span>
+        </div>
+        <div class="table-container">
+          <table id="tableau-collectes">
+            <thead><tr>
+              <th>N°</th>
+              <th>Intitulé</th>
+              <th>Mandataire</th>
+              <th>Fin</th>
+              <th>Signatures</th>
+              <th>Statut</th>
+              <th class="col-actions">Actions</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="vide masquee" id="collectes-vide">Aucune collecte ne correspond à la recherche.</div>
+        </div>
+      </div>
+      <p class="mention">Prototype de co-conception. Toutes les données sont fictives.</p>
+    </section>
+
+    <!-- ============ Nouvelle collecte ============ -->
+    <section id="vue-creation" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="collectes">Collectes</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item id="fil-creation">Nouvelle collecte</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <!-- Barre fixe : les actions du formulaire restent visibles pendant toute la saisie. -->
+      <div class="entete entete-fixe">
+        <h1><sidp-icon id="icone-creation">add_circle</sidp-icon> <span id="titre-creation">Nouvelle collecte</span></h1>
+        <div class="actions">
+          <sidp-button outlined icon="delete" type="button" id="btn-supprimer-collecte" class="masquee">Supprimer</sidp-button>
+          <sidp-button type="button" id="btn-annuler-creation">Annuler</sidp-button>
+          <sidp-button filled icon="check" type="button" id="btn-enregistrer">Créer la collecte</sidp-button>
+        </div>
+      </div>
+
+      <div class="carte">
+        <!-- Ordre des blocs calqué sur la liste de signatures officielle. -->
+        <form class="formulaire" id="formulaire" onsubmit="return false">
+
+          <section class="bloc">
+            <div class="groupe-radios">
+              <span class="radios-titre">Type</span>
+              <div class="radios" id="radios-type">
+                <sidp-radio name="type" value="IN" label="Initiative" checked></sidp-radio>
+                <sidp-radio name="type" value="REF" label="Référendum"></sidp-radio>
+              </div>
+            </div>
+            <div class="groupe-radios">
+              <span class="radios-titre">Portée</span>
+              <div class="radios" id="radios-portee">
+                <sidp-radio name="portee" value="FED" label="Fédérale"></sidp-radio>
+                <sidp-radio name="portee" value="CAN" label="Cantonale" checked></sidp-radio>
+                <sidp-radio name="portee" value="COM" label="Communale"></sidp-radio>
+              </div>
+              <span class="aide-champ">Circonscription : <span id="circonscription-fixe">Canton de Genève</span></span>
+            </div>
+            <sidp-select outlined label="Commune" id="f-commune" class="masquee">
+              <sidp-select-option value="Genève" selected><div slot="headline">Ville de Genève</div></sidp-select-option>
+              <sidp-select-option value="Carouge"><div slot="headline">Carouge</div></sidp-select-option>
+              <sidp-select-option value="Lancy"><div slot="headline">Lancy</div></sidp-select-option>
+              <sidp-select-option value="Vernier"><div slot="headline">Vernier</div></sidp-select-option>
+              <sidp-select-option value="Meyrin"><div slot="headline">Meyrin</div></sidp-select-option>
+            </sidp-select>
+          </section>
+
+          <!-- Initiative -->
+          <section class="bloc" data-pour="IN">
+            <h2>Initiative</h2>
+            <sidp-text-field outlined label="Titre" id="f-titre" placeholder="« Pour … »"></sidp-text-field>
+          </section>
+
+          <!-- Référendum -->
+          <section class="bloc" data-pour="REF" hidden>
+            <h2>Acte attaqué</h2>
+            <sidp-select outlined label="Acte" id="f-acte">
+                <sidp-select-option value="loi" selected><div slot="headline">Loi</div></sidp-select-option>
+                <sidp-select-option value="deliberation"><div slot="headline">Délibération</div></sidp-select-option>
+                <sidp-select-option value="arrete"><div slot="headline">Arrêté</div></sidp-select-option>
+              </sidp-select>
+              <sidp-text-field outlined label="N°" id="f-numero"></sidp-text-field>
+              <sidp-date-picker label="Adopté le" id="f-adoption"></sidp-date-picker>
+            <sidp-text-field outlined label="Objet" id="f-objet" placeholder="sur la mobilité douce"></sidp-text-field>
+            <sidp-text-field outlined type="textarea" rows="2" label="Intitulé" id="f-intitule"></sidp-text-field>
+          </section>
+
+          <section class="bloc">
+            <h2>Publication</h2>
+            <sidp-date-picker label="Publiée le" id="f-publication"></sidp-date-picker>
+            <sidp-text-field outlined type="url" label="Lien FAO / Feuille fédérale" id="f-lien-fao"></sidp-text-field>
+            <sidp-text-field outlined type="url" label="Page web" id="f-lien-web"></sidp-text-field>
+            <div class="carte-info" aria-live="polite">
+              <div class="info-valeur">
+                <sidp-icon>event</sidp-icon>
+                <div><span class="info-libelle">Fin de récolte</span><strong id="f-fin">—</strong></div>
+              </div>
+              <div class="info-valeur">
+                <sidp-icon>how_to_reg</sidp-icon>
+                <div><span class="info-libelle">Signatures requises</span><strong id="f-seuil">—</strong></div>
+              </div>
+            </div>
+            <div class="question">
+              <sidp-icon>help</sidp-icon>
+              <span><strong>Règles à valider :</strong> <span id="f-fin-regle"></span> · seuil <span id="f-seuil-source"></span>.</span>
+            </div>
+            <div data-pour="IN">
+              <sidp-button type="button" icon="add" id="btn-texte">Texte de l'initiative</sidp-button>
+              <sidp-text-editor type="textarea" rows="6" label="Texte de l'initiative" id="f-texte" class="masquee"></sidp-text-editor>
+            </div>
+          </section>
+
+          <section class="bloc">
+            <h2 id="titre-comite">Comité d'initiative</h2>
+            <sidp-text-field outlined label="Nom du comité" id="f-comite"></sidp-text-field>
+          </section>
+
+          <section class="bloc">
+            <h2>Membres <span class="pastille" id="compteur-personnes"></span></h2>
+            <div class="table-container">
+              <table class="dense" id="tableau-personnes">
+                <thead><tr><th>Nom</th><th>Prénom</th><th>Adresse</th><th>Rôle</th><th class="col-actions">Actions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <div class="vide" id="personnes-vide">Aucune personne.</div>
+            </div>
+            <div><sidp-button outlined icon="person_add" type="button" id="btn-personne-form">Ajouter une personne</sidp-button></div>
+          </section>
+
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ Détail d'une collecte ============ -->
+    <section id="vue-collecte" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="collectes">Collectes</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item class="fil-collecte">IN 203</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete">
+        <div>
+          <h1><sidp-icon>how_to_vote</sidp-icon> <span id="d-titre"></span></h1>
+          <span class="sous-titre" id="d-sous-titre"></span>
+        </div>
+        <div class="actions">
+          <sidp-button outlined icon="edit" type="button" id="btn-modifier-collecte">Modifier</sidp-button>
+          <sidp-button outlined icon="article" type="button" id="btn-fao-detail">Avis FAO</sidp-button>
+          <sidp-button outlined icon="block" type="button" id="btn-desactiver">Désactiver</sidp-button>
+          <sidp-button filled icon="add" type="button" id="btn-creer-lot">Créer un lot</sidp-button>
+        </div>
+      </div>
+
+      <div class="grille kpis" id="kpis"></div>
+
+      <div class="carte">
+        <sidp-tabs id="onglets-collecte">
+          <sidp-primary-tab active aria-controls="panneau-lots">Lots</sidp-primary-tab>
+          <sidp-primary-tab aria-controls="panneau-personnes">Personnes et rôles</sidp-primary-tab>
+          <sidp-primary-tab aria-controls="panneau-infos">Informations</sidp-primary-tab>
+          <sidp-primary-tab aria-controls="panneau-rapports">Rapports</sidp-primary-tab>
+        </sidp-tabs>
+        <div id="onglets-collecte-panels">
+          <div id="panneau-lots" role="tabpanel">
+            <div class="question dans-carte">
+              <sidp-icon>help</sidp-icon>
+              <span><strong>Qui crée les lots ?</strong> L'administrateur pour un opérateur, ou l'opérateur
+                à l'arrivée des feuilles ? Cycle de vie du lot à définir.</span>
+            </div>
+            <div class="table-container">
+              <table id="tableau-lots">
+                <thead><tr>
+                  <th>Lot</th>
+                  <th>Opérateur·rice</th>
+                  <th class="number">Feuilles</th>
+                  <th class="number">Lignes</th>
+                  <th class="number">Valides</th>
+                  <th>Statut</th>
+                  <th>Ouvert le</th>
+                  <th class="col-actions">Actions</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="panneau-personnes" role="tabpanel" hidden>
+            <div class="table-container">
+              <table class="dense" id="tableau-roles">
+                <thead><tr><th>Nom</th><th>Prénom</th><th>Commune</th><th>Rôle</th><th>Autres collectes</th><th class="col-actions">Actions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="panneau-infos" role="tabpanel" hidden>
+            <div class="panneau"><dl class="infos" id="d-infos"></dl></div>
+          </div>
+          <div id="panneau-rapports" role="tabpanel" hidden>
+            <div class="panneau">
+              <ul class="rapports">
+                <li><span><strong>Nombre de signatures en cours</strong>
+                  <span class="sous">Externe, pour le comité ou le mandataire</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+                <li><span><strong>Rapport intermédiaire</strong>
+                  <span class="sous">Interne : lots ouverts et fermés, feuilles, origine papier ou électronique</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+                <li><span><strong>Rapport complet final</strong>
+                  <span class="sous">Interne : valides, doublons, ajoutées, rejetées, refusées</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+                <li><span><strong>Liste de tous les signataires</strong>
+                  <span class="sous">Nominative, consultable par le mandataire et le public selon la loi cantonale</span></span>
+                  <sidp-button outlined icon="download" type="button" class="btn-rapport">Générer</sidp-button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Personnes ============ -->
+    <section id="vue-personnes" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item>Personnes</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+      <div class="entete">
+        <div>
+          <h1><sidp-icon>group</sidp-icon> Personnes</h1>
+          <span class="sous-titre">Base commune : une personne existe une fois et peut être rattachée à plusieurs collectes</span>
+        </div>
+        <div class="actions">
+          <sidp-button filled icon="person_add" type="button" id="btn-nouvelle-personne">Nouvelle personne</sidp-button>
+        </div>
+      </div>
+
+      <div class="question">
+        <sidp-icon>help</sidp-icon>
+        <span><strong>Base partagée :</strong> une personne n'existe qu'une fois et garde ses rôles dans chaque collecte.
+          Quand ICARE signale un départ du canton, l'application prévient, et l'administrateur choisit quoi faire.</span>
+      </div>
+
+      <div class="carte barre-outils">
+        <sidp-text-field outlined leading-icon="search" id="recherche-personnes"
+                         label="Rechercher une personne" placeholder="Nom ou prénom"></sidp-text-field>
+        <sidp-select outlined label="Rôle" id="filtre-role">
+          <sidp-select-option value="" selected><div slot="headline">Tous les rôles</div></sidp-select-option>
+          <sidp-select-option value="mandataire"><div slot="headline">Mandataires</div></sidp-select-option>
+          <sidp-select-option value="suppleant"><div slot="headline">Suppléant·es</div></sidp-select-option>
+          <sidp-select-option value="membre"><div slot="headline">Membres</div></sidp-select-option>
+          <sidp-select-option value="aucune"><div slot="headline">Sans collecte</div></sidp-select-option>
+          <sidp-select-option value="icare"><div slot="headline">Changement ICARE à traiter</div></sidp-select-option>
+        </sidp-select>
+      </div>
+
+      <div class="carte">
+        <div class="barre-titre">
+          <span class="intitule"><strong>Base des personnes</strong><span class="sous" id="resume-personnes"></span></span>
+        </div>
+        <div class="table-container">
+          <table id="tableau-annuaire">
+            <thead><tr><th>Nom</th><th>Prénom</th><th>Naissance</th><th>Commune</th><th>Origine</th><th class="col-actions">Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="vide masquee" id="annuaire-vide">Aucune personne ne correspond.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Nouvelle personne / modification : même masque que la collecte ============ -->
+    <section id="vue-edition-personne" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="personnes">Personnes</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item id="fil-edition-personne">Nouvelle personne</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <div class="entete entete-fixe">
+        <h1><sidp-icon id="icone-edition-personne">person_add</sidp-icon> <span id="titre-edition-personne">Nouvelle personne</span></h1>
+        <div class="actions">
+          <sidp-button type="button" id="pp-annuler">Annuler</sidp-button>
+          <sidp-button filled icon="check" type="button" id="pp-enregistrer">Créer la personne</sidp-button>
+        </div>
+      </div>
+
+      <div class="carte">
+        <form class="formulaire" id="formulaire-personne" onsubmit="return false">
+          <section class="bloc">
+            <h2>Identité</h2>
+            <div id="pp-icare">
+              <sidp-text-field outlined leading-icon="person_search" id="pp-recherche"
+                               label="Rechercher dans ICARE" placeholder="Nom, prénom ou date de naissance"></sidp-text-field>
+              <ul class="suggestions" id="pp-resultats"></ul>
+              <sidp-button type="button" icon="edit" id="pp-manuel-lien">Pas dans ICARE ? Saisir à la main</sidp-button>
+            </div>
+            <div id="pp-choix" class="masquee">
+              <div class="choix-personne">
+                <sidp-icon>verified_user</sidp-icon>
+                <span id="pp-choix-texte"></span>
+                <sidp-button type="button" id="pp-changer">Changer</sidp-button>
+              </div>
+              <p class="note-icare">Identité et adresse viennent d'ICARE : elles ne se modifient pas ici.</p>
+            </div>
+            <div id="pp-manuel" class="masquee pile">
+              <sidp-text-field outlined label="Prénom" id="pp-prenom"></sidp-text-field>
+              <sidp-text-field outlined label="Nom" id="pp-nom"></sidp-text-field>
+              <sidp-text-field outlined label="Date de naissance" id="pp-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
+              <sidp-text-field outlined label="Rue et numéro" id="pp-rue"></sidp-text-field>
+              <sidp-text-field outlined label="NPA" id="pp-npa"></sidp-text-field>
+              <sidp-text-field outlined label="Localité" id="pp-localite"></sidp-text-field>
+            </div>
+          </section>
+
+          <section class="bloc">
+            <h2>Contact</h2>
+            <sidp-text-field outlined type="email" label="E-mail" id="pp-email"></sidp-text-field>
+            <sidp-text-field outlined type="tel" label="Téléphone" id="pp-tel"></sidp-text-field>
+          </section>
+
+          <section class="bloc">
+            <h2>Collectes et rôles</h2>
+            <div class="table-container">
+              <table class="dense" id="tableau-pp-roles">
+                <thead><tr><th>Collecte</th><th>Rôle</th><th class="col-actions">Actions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <div class="vide" id="pp-roles-vide">Aucune collecte.</div>
+            </div>
+            <sidp-select outlined label="Collecte" id="pp-ajout-collecte"></sidp-select>
+            <sidp-select outlined label="Rôle" id="pp-ajout-role"></sidp-select>
+            <div><sidp-button outlined icon="add_link" type="button" id="pp-ajout-btn">Ajouter à la collecte</sidp-button></div>
+          </section>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ Fiche personne ============ -->
+    <section id="vue-personne" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="personnes">Personnes</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item id="fil-personne">Personne</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+      <div class="entete">
+        <div>
+          <h1><sidp-icon>person</sidp-icon> <span id="f-nom-personne"></span></h1>
+          <span class="sous-titre" id="f-origine"></span>
+        </div>
+        <div class="actions">
+          <sidp-button outlined icon="refresh" type="button" id="btn-rafraichir-icare">Rafraîchir depuis ICARE</sidp-button>
+          <sidp-button outlined icon="edit" type="button" id="btn-modifier-personne">Modifier</sidp-button>
+          <sidp-button filled icon="add_link" type="button" id="btn-rattacher-fiche">Rattacher à une collecte</sidp-button>
+        </div>
+      </div>
+
+      <sidp-alert type="warning" id="f-alerte-icare" class="masquee">
+        <div class="alerte-corps">
+          <span id="f-alerte-icare-texte"></span>
+          <sidp-button type="button" id="btn-conserver">Conserver ses rôles</sidp-button>
+        </div>
+      </sidp-alert>
+
+      <div class="carte">
+        <div class="barre-titre"><span class="intitule"><strong>Coordonnées</strong>
+          <span class="sous" id="f-source"></span></span></div>
+        <div class="panneau"><dl class="infos coordonnees" id="f-coordonnees"></dl></div>
+      </div>
+
+      <div class="carte">
+        <div class="barre-titre"><span class="intitule"><strong>Collectes et rôles</strong>
+          <span class="sous" id="f-resume-roles"></span></span></div>
+        <div class="table-container">
+          <table class="dense" id="tableau-fiche">
+            <thead><tr><th>Collecte</th><th>Fin de récolte</th><th>Statut</th><th>Rôle</th><th class="col-actions">Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="vide masquee" id="fiche-vide">Rattachée à aucune collecte.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Saisie ============ -->
+    <section id="vue-saisie" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="collectes">Collectes</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item renderType="link" href="#" data-aller="collecte" class="fil-collecte">IN 203</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item id="fil-lot">Lot</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+
+      <!-- Le repère suit la feuille papier que l'opérateur a devant lui. -->
+      <div class="entete">
+        <div>
+          <h1><sidp-icon>edit_note</sidp-icon> <span id="s-repere">Feuille 1 · Ligne 1</span></h1>
+          <span class="sous-titre" id="s-contexte"></span>
+        </div>
+        <div class="actions">
+          <span class="compteurs-feuille" id="compteurs-feuille"></span>
+          <sidp-button outlined icon="note_add" type="button" id="btn-fermer-feuille">Feuille suivante</sidp-button>
+          <sidp-button type="button" icon="lock" id="btn-fermer-lot">Fermer le lot</sidp-button>
+        </div>
+      </div>
+
+      <div class="saisie">
+        <div>
+          <div class="carte">
+            <div class="recherche">
+              <sidp-text-field outlined leading-icon="search" label="Nom ou prénom" id="r-nom"></sidp-text-field>
+              <sidp-text-field outlined label="Naissance" id="r-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
+              <sidp-text-field outlined label="Commune" id="r-commune"></sidp-text-field>
+            </div>
+            <div class="table-container">
+              <table id="resultats" class="dense">
+                <thead><tr>
+                  <th>Nom</th><th>Prénom</th><th>Naissance</th><th>Adresse</th><th>Verdict</th><th class="col-actions">Actions</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+              <div class="vide" id="resultats-vide"></div>
+            </div>
+            <div class="raccourcis">
+              <span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span>
+              <span><kbd>Entrée</kbd> enregistrer avec le verdict proposé</span>
+              <span><kbd>Échap</kbd> effacer</span>
+            </div>
+          </div>
+
+          <div class="carte">
+            <div class="barre-titre">
+              <span class="intitule"><strong id="t-feuille">Feuille</strong>
+                <span class="sous" id="t-feuille-resume"></span></span>
+            </div>
+            <div class="table-container">
+              <table id="lignes" class="dense">
+                <thead><tr>
+                  <th class="number">Ligne</th><th>Nom</th><th>Prénom</th><th>Naissance</th><th>Statut</th><th class="col-actions">Actions</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+              <div class="vide masquee" id="lignes-vide">Aucune ligne saisie sur cette feuille.</div>
+            </div>
+          </div>
+        </div>
+        <aside class="carte compteurs" id="compteurs"></aside>
+      </div>
+    </section>
+
+    <!-- ============ Mes lots ============ -->
+    <section id="vue-lots" class="vue">
+      <sidp-breadcrumb class="fil">
+        <sidp-breadcrumb-item renderType="link" href="#">COS</sidp-breadcrumb-item>
+        <sidp-breadcrumb-item>Mes lots</sidp-breadcrumb-item>
+      </sidp-breadcrumb>
+      <div class="entete">
+        <h1><sidp-icon>inventory_2</sidp-icon> Mes lots</h1>
+      </div>
+      <div class="carte">
+        <div class="table-container">
+          <table id="tableau-mes-lots">
+            <thead><tr>
+              <th>Lot</th><th>Collecte</th><th class="number">Feuilles</th><th class="number">Lignes</th><th>Statut</th><th class="col-actions">Actions</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</sidp-app-shell>
+
+<sidp-dialog id="modale-lot" modal>
+  <div slot="headline">Créer un lot</div>
+  <div slot="content">
+    <p class="modale-sous-titre">Le lot est l'unité de travail d'un opérateur. Son nom est généré par le système.</p>
+    <div class="champs">
+      <sidp-text-field outlined readonly label="Nom du lot" id="m-nom-lot"></sidp-text-field>
+      <sidp-select outlined label="Opérateur·rice" id="m-operateur">
+        <sidp-select-option value="Nadia R." selected><div slot="headline">Nadia R.</div></sidp-select-option>
+        <sidp-select-option value="Marc D."><div slot="headline">Marc D.</div></sidp-select-option>
+        <sidp-select-option value="Sophie L."><div slot="headline">Sophie L.</div></sidp-select-option>
+      </sidp-select>
+    </div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="m-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="m-creer">Créer et ouvrir la saisie</sidp-button>
+  </div>
+</sidp-dialog>
+
+
+<sidp-dialog id="modale-fao">
+  <div slot="headline">Avis FAO</div>
+  <div slot="content">
+    <p class="modale-sous-titre">Texte prêt à transmettre pour la Feuille d'avis officielle. À relire avant envoi.</p>
+    <div class="avis" id="avis-fao"></div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="fao-fermer">Fermer</sidp-button>
+    <sidp-button filled icon="content_copy" type="button" id="fao-copier">Copier le texte</sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-dialog id="modale-confirmation" modal>
+  <div slot="headline" id="cf-titre"></div>
+  <div slot="content"><p class="modale-sous-titre" id="cf-texte"></p></div>
+  <div slot="actions">
+    <sidp-button type="button" id="cf-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="cf-confirmer"></sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-dialog id="modale-desistement" modal>
+  <div slot="headline">Désistement du mandataire</div>
+  <div slot="content">
+    <p class="modale-sous-titre" id="ds-texte"></p>
+    <div class="champs">
+      <sidp-select outlined label="Nouveau mandataire" id="ds-nouveau"></sidp-select>
+    </div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="ds-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="ds-confirmer">Confirmer</sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-dialog id="modale-personne" modal>
+  <div slot="headline" id="np-titre">Nouvelle personne</div>
+  <div slot="content">
+    <div id="np-icare">
+      <p class="modale-sous-titre" id="np-aide-recherche">Cherchez d'abord dans ICARE : les données viennent du registre et restent à jour.</p>
+      <sidp-text-field outlined leading-icon="person_search" id="np-recherche" class="plein"
+                       label="Rechercher dans ICARE" placeholder="Nom, prénom ou date de naissance"></sidp-text-field>
+      <ul class="suggestions" id="np-resultats"></ul>
+      <sidp-button type="button" icon="edit" id="np-manuel-lien">Pas dans ICARE ? Saisir à la main</sidp-button>
+    </div>
+    <div id="np-choix" class="masquee">
+      <div class="choix-personne">
+        <sidp-icon>verified_user</sidp-icon>
+        <span id="np-choix-texte"></span>
+        <sidp-button type="button" id="np-changer">Changer</sidp-button>
+      </div>
+      <p class="note-icare">Identité et adresse viennent d'ICARE : elles ne se modifient pas ici.</p>
+    </div>
+    <div id="np-manuel" class="masquee">
+      <p class="modale-sous-titre" id="np-manuel-aide">Saisie manuelle, par exemple pour un membre de comité fédéral domicilié hors canton. Ses droits ne sont pas contrôlés.</p>
+      <div class="champs">
+        <sidp-text-field outlined label="Prénom" id="np-prenom"></sidp-text-field>
+        <sidp-text-field outlined label="Nom" id="np-nom"></sidp-text-field>
+        <sidp-text-field outlined label="Date de naissance" id="np-naissance" placeholder="JJ.MM.AAAA"></sidp-text-field>
+        <sidp-text-field outlined label="Rue et numéro" id="np-rue"></sidp-text-field>
+        <sidp-text-field outlined label="NPA" id="np-npa"></sidp-text-field>
+        <sidp-text-field outlined label="Localité" id="np-localite"></sidp-text-field>
+      </div>
+    </div>
+    <div id="np-contact" class="masquee bloc-modale">
+      <span class="radios-titre">Contact (facultatif)</span>
+      <div class="champs">
+        <sidp-text-field outlined type="email" label="E-mail" id="np-email"></sidp-text-field>
+        <sidp-text-field outlined type="tel" label="Téléphone" id="np-tel"></sidp-text-field>
+      </div>
+    </div>
+    <div id="np-roles" class="masquee bloc-modale">
+      <span class="radios-titre">Collectes et rôles</span>
+      <ul class="roles-modale" id="np-roles-liste"></ul>
+      <div class="ajout-role">
+        <sidp-select outlined label="Collecte" id="np-ajout-collecte"></sidp-select>
+        <sidp-select outlined label="Rôle" id="np-ajout-role"></sidp-select>
+        <sidp-button outlined icon="add" type="button" id="np-ajout-btn">Ajouter</sidp-button>
+      </div>
+    </div>
+    <div id="np-rattachement" class="bloc-modale">
+      <span class="radios-titre">Rattacher tout de suite (facultatif)</span>
+      <div class="champs">
+        <sidp-select outlined label="Collecte" id="np-collecte"></sidp-select>
+        <sidp-select outlined label="Rôle" id="np-role"></sidp-select>
+      </div>
+    </div>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="np-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="np-ajouter">Ajouter à la base</sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-dialog id="modale-rattacher" modal>
+  <div slot="headline">Rattacher à une collecte</div>
+  <div slot="content">
+    <p class="modale-sous-titre" id="rt-personne"></p>
+    <div class="champs">
+      <sidp-select outlined label="Collecte" id="rt-collecte"></sidp-select>
+      <sidp-select outlined label="Rôle" id="rt-role"></sidp-select>
+    </div>
+    <sidp-alert type="info" id="rt-consequence" class="masquee"><span id="rt-consequence-texte"></span></sidp-alert>
+  </div>
+  <div slot="actions">
+    <sidp-button type="button" id="rt-annuler">Annuler</sidp-button>
+    <sidp-button filled type="button" id="rt-confirmer">Rattacher</sidp-button>
+  </div>
+</sidp-dialog>
+
+<sidp-snackbar id="snackbar" text=""></sidp-snackbar>
+<sidp-snackbar id="snackbar-ligne" text="">
+  <sidp-button slot="action" type="button" id="btn-annuler-ligne">Annuler</sidp-button>
+</sidp-snackbar>
+
+<script type="module" src="js/index.js"></script>
+<script type="module" src="js/cos-v2.js"></script>
+<script type="module" src="js/versions.js?v=5"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+/* Tri et filtres de colonnes — compagnon de js/tableau.js.
+   S'appuie sur les jetons de sidp-theme.css, ne redéfinit rien de sidp-base.css. */
+
+th.th-interactif { position: relative; cursor: pointer; user-select: none; }
+th.th-interactif:hover { background: var(--sidp-background); }
+
+.th-contenu { display: inline-flex; align-items: center; gap: 4px; }
+
+/* les colonnes numériques sont alignées à droite : l'icône passe devant */
+th.number .th-contenu { flex-direction: row-reverse; }
+
+.th-tri, .th-filtre {
+    --sidp-icon-size: 16px;
+    font-size: 16px;
+    color: var(--sidp-color-gray-500);
+    flex: none;
+}
+th.th-interactif:hover .th-tri { color: var(--sidp-primary); }
+
+.th-filtre { cursor: pointer; }
+.th-filtre:hover { color: var(--sidp-primary); }
+.th-filtre--actif { color: var(--sidp-primary); }
+
+.panneau-filtre {
+    position: fixed;
+    z-index: 1000;
+    min-width: 210px;
+    max-height: 290px;
+    overflow: auto;
+    padding: 6px 0;
+    background: #fff;
+    border: 1px solid var(--sidp-color-gray-200);
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+    cursor: default;
+    font-weight: var(--sidp-font-weight-normal);
+    white-space: nowrap;
+}
+
+.panneau-filtre__ligne {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    cursor: pointer;
+}
+.panneau-filtre__ligne sidp-checkbox { pointer-events: none; }
+.panneau-filtre__ligne:hover { background: var(--sidp-background); }
+
+.panneau-filtre__pied {
+    margin-top: 4px;
+    padding: 6px 12px 2px;
+    border-top: 1px solid var(--sidp-color-gray-200);
+}
+.panneau-filtre__pied button {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+    font-size: .8125rem;
+    color: var(--sidp-primary);
+}
+.panneau-filtre__pied button:hover { text-decoration: underline; }

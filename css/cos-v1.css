@@ -1,0 +1,205 @@
+/* COS - prototype. Habillage propre au prototype, au-dessus des feuilles SIDP
+   qui restent intactes. Les couleurs viennent toutes des jetons du thème. */
+
+html, body { height: 100%; margin: 0; }
+:root {
+  /* Arbitrage connu : à 12rem, les libellés du tiroir cassent sur deux lignes. */
+  --sidp-drawer-width: 15rem;
+  --sidp-dialog-max-width: 43.75rem;
+  --md-dialog-container-shape: 0.5rem;
+  --cos-espace: 1rem;
+}
+
+main { padding: 1.25rem 1.75rem 1.5rem; box-sizing: border-box; min-height: 100%; }
+
+.vue { display: none; }
+.vue.active { display: block; }
+
+.fil { margin-bottom: .375rem; }
+.entete { display: flex; align-items: center; justify-content: space-between;
+          gap: var(--cos-espace); margin-bottom: 1.125rem; }
+.entete h1 { display: flex; align-items: center; gap: .625rem; margin: 0; }
+.entete .sous-titre { display: block; margin-top: .25rem; font-size: .875rem;
+                      color: var(--sidp-color-gray-600); }
+.entete .actions { display: flex; align-items: center; gap: .75rem; flex: none; }
+
+.carte { background: #fff; border-radius: 3px;
+         box-shadow: 0 2px 1px -1px rgba(0,0,0,.2), 0 1px 1px 0 rgba(0,0,0,.14),
+                     0 1px 3px 0 rgba(0,0,0,.12); }
+.carte + .carte, .carte + .grille, .grille + .carte { margin-top: var(--cos-espace); }
+.carte .table-container { box-shadow: none; border-radius: 0; }
+
+.barre-titre { display: flex; align-items: center; justify-content: space-between;
+               gap: var(--cos-espace); padding: .75rem 1rem;
+               border-bottom: 1px solid rgba(0,0,0,.12); }
+.barre-titre .intitule { display: flex; align-items: baseline; gap: .625rem; }
+.barre-titre strong { font-weight: 500; }
+.sous { color: var(--sidp-color-gray-600); font-size: .8125rem; }
+.groupe { display: flex; align-items: center; gap: .5rem; }
+
+.filtres { display: flex; align-items: center; justify-content: space-between;
+           gap: var(--cos-espace); margin-bottom: var(--cos-espace); }
+
+/* Statut : SIDP n'a pas de badge. La couleur ne porte jamais seule
+   l'information : chaque statut a aussi son icône. */
+.statut { display: inline-flex; align-items: center; gap: .25rem;
+          padding: .25rem .625rem .25rem .375rem; border-radius: 1rem;
+          font-size: .8125rem; line-height: 1; white-space: nowrap; }
+.statut sidp-icon { --sidp-icon-size: 1rem; font-size: 1rem; }
+.statut.info    { background: var(--sidp-info-background);    color: var(--sidp-info); }
+.statut.success { background: var(--sidp-success-background); color: var(--sidp-success); }
+.statut.warning { background: var(--sidp-warning-background); color: var(--sidp-warning); }
+.statut.error   { background: var(--sidp-error-background);   color: var(--sidp-error); }
+.statut.neutre  { background: var(--sidp-color-gray-100);      color: var(--sidp-color-gray-700); }
+
+.type { display: inline-block; padding: .125rem .5rem; border-radius: .25rem;
+        border: 1px solid var(--sidp-color-gray-300); font-size: .8125rem;
+        font-weight: 500; color: var(--sidp-color-gray-700); }
+
+/* Avancement d'une récolte : jauge native teintée par les jetons. */
+.avancement { display: flex; flex-direction: column; gap: .25rem; }
+.avancement sidp-linear-progress { width: 100%; }
+
+tbody tr[selectable] { cursor: pointer; }
+td.cellule-actions { white-space: nowrap; text-align: right; padding-right: .5rem; }
+
+/* sidp-alert enveloppe un sl-alert sans raccorder les jetons : on rebranche
+   les variables Shoelace sur le thème, type par type ("error" par défaut). */
+sidp-alert {
+  --cos-alerte-teinte: var(--sidp-error);
+  --cos-alerte-fond: var(--sidp-error-background);
+  --sl-panel-background-color: var(--cos-alerte-fond);
+  --sl-color-neutral-700: var(--cos-alerte-teinte);
+  --sl-color-neutral-600: var(--cos-alerte-teinte);
+  --sl-color-danger-600: var(--cos-alerte-teinte);
+}
+sidp-alert[type="info"] { --cos-alerte-teinte: var(--sidp-info);
+  --cos-alerte-fond: var(--sidp-info-background); --sl-color-primary-600: var(--cos-alerte-teinte); }
+sidp-alert[type="success"] { --cos-alerte-teinte: var(--sidp-success);
+  --cos-alerte-fond: var(--sidp-success-background); --sl-color-success-600: var(--cos-alerte-teinte); }
+sidp-alert[type="warning"] { --cos-alerte-teinte: var(--sidp-warning);
+  --cos-alerte-fond: var(--sidp-warning-background); --sl-color-warning-600: var(--cos-alerte-teinte); }
+/* sidp-alert lit hidden au premier rendu seulement : on masque par classe. */
+.masquee { display: none !important; }
+
+/* Modales : titre à gauche en 20 Medium, largeur commune. */
+sidp-dialog [slot="headline"] { display: block; width: 100%; text-align: left;
+                                font-size: 1.25rem; font-weight: 500; }
+sidp-dialog [slot="content"] { box-sizing: border-box; min-width: var(--sidp-dialog-max-width); }
+.modale-sous-titre { font-size: .875rem; color: var(--sidp-color-gray-600); margin: 0 0 1.25rem; }
+
+/* ---------- Formulaire de création ---------- */
+.formulaire { padding: .5rem 1.5rem 1.5rem; }
+.bloc { padding: 1.25rem 0; border-bottom: 1px solid rgba(0,0,0,.12); }
+.bloc:last-of-type { border-bottom: 0; }
+.bloc h2 { display: flex; align-items: center; gap: .5rem; margin: 0 0 .25rem; font-weight: 500; }
+.bloc .aide { margin: 0 0 1rem; font-size: .875rem; color: var(--sidp-color-gray-600); }
+.champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+          gap: 1rem 1.5rem; align-items: start; }
+.champs .large { grid-column: 1 / -1; }
+.radios { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.radios-titre { display: block; margin-bottom: .25rem; font-size: .875rem; font-weight: 500; }
+.groupe-radios + .groupe-radios { margin-top: 1rem; }
+.etiquette-r2 { font-size: .75rem; font-weight: 500; color: var(--sidp-info);
+                background: var(--sidp-info-background); padding: .125rem .5rem;
+                border-radius: 1rem; }
+.pied-formulaire { display: flex; justify-content: flex-end; gap: .75rem;
+                   padding: 1rem 1.5rem; border-top: 1px solid rgba(0,0,0,.12); }
+.compteur-comite { font-size: .875rem; font-weight: 500; }
+.compteur-comite.complet { color: var(--sidp-success); }
+
+/* ---------- Détail d'un contrôle ---------- */
+.grille { display: grid; gap: var(--cos-espace); }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.kpi { padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .25rem; }
+.kpi-label { font-size: .875rem; color: var(--sidp-color-gray-600); display: flex;
+             align-items: center; gap: .375rem; }
+.kpi-label sidp-icon { --sidp-icon-size: 1.125rem; font-size: 1.125rem; }
+.kpi-valeur { font-size: 1.75rem; font-weight: 500; }
+.kpi-detail { font-size: .8125rem; color: var(--sidp-color-gray-600); }
+.kpi.principal { grid-column: span 2; }
+
+.panneau { padding: 1rem 1.25rem; }
+dl.infos { display: grid; grid-template-columns: max-content 1fr; gap: .625rem 2rem; margin: 0; }
+dl.infos dt { color: var(--sidp-color-gray-600); font-size: .875rem; }
+dl.infos dd { margin: 0; }
+
+.rapports { list-style: none; margin: 0; padding: 0; }
+.rapports li { display: flex; align-items: center; justify-content: space-between;
+               gap: var(--cos-espace); padding: .875rem 0; border-top: 1px solid rgba(0,0,0,.12); }
+.rapports li:first-child { border-top: 0; }
+.rapports strong { display: block; font-weight: 500; }
+
+/* ---------- Saisie ---------- */
+.saisie { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+          gap: var(--cos-espace); align-items: start; }
+.recherche { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem;
+             padding: 1rem 1rem .25rem; }
+.raccourcis { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding: .5rem 1rem 1rem;
+              font-size: .8125rem; color: var(--sidp-color-gray-600); }
+kbd { font: inherit; font-size: .75rem; padding: .0625rem .375rem; border-radius: .25rem;
+      border: 1px solid var(--sidp-color-gray-300); background: var(--sidp-color-gray-100);
+      color: var(--sidp-color-gray-800); }
+
+#resultats tbody tr.actif { background: var(--sidp-highlight); }
+#resultats tbody tr.actif td:first-child { box-shadow: inset 4px 0 0 var(--sidp-primary); }
+.droits { display: inline-flex; align-items: center; gap: .25rem; font-size: .875rem; }
+.droits sidp-icon { --sidp-icon-size: 1.125rem; font-size: 1.125rem; }
+.droits.oui { color: var(--sidp-success); }
+.droits.non { color: var(--sidp-error); }
+.vide { padding: 1.25rem 1rem; color: var(--sidp-color-gray-600); font-size: .875rem;
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+.qualification { padding: 1rem; display: flex; flex-direction: column; gap: .875rem; }
+.qualification .personne { font-size: 1.125rem; font-weight: 500; }
+.qualification .personne span { display: block; font-size: .875rem; font-weight: 400;
+                                color: var(--sidp-color-gray-600); }
+.qualification .bas { display: flex; align-items: center; justify-content: space-between;
+                      gap: 1rem; flex-wrap: wrap; }
+.qualification sidp-select { min-width: 20rem; }
+
+.compteurs { padding: .25rem 0; }
+.compteurs h3 { margin: 0; padding: .875rem 1rem .25rem; font-size: .75rem; font-weight: 500;
+                letter-spacing: .04em; text-transform: uppercase; color: var(--sidp-color-gray-700); }
+.compteurs dl { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem;
+                margin: 0; padding: .25rem 1rem .875rem; font-size: .875rem; }
+.compteurs dd { margin: 0; text-align: right; font-weight: 500; }
+.compteurs section + section { border-top: 1px solid rgba(0,0,0,.12); }
+
+/* ---------- Questions ouvertes (activées par le bouton d'aide) ---------- */
+.question { display: none; }
+body.questions .question { display: flex; gap: .5rem; align-items: flex-start;
+  margin: .75rem 0; padding: .625rem .75rem; border-radius: .25rem;
+  background: var(--sidp-warning-background); color: var(--sidp-color-gray-800);
+  border-left: 4px solid var(--sidp-warning); font-size: .875rem; }
+body.questions .question sidp-icon { color: var(--sidp-warning); flex: none;
+  --sidp-icon-size: 1.125rem; font-size: 1.125rem; }
+body.questions .question strong { font-weight: 500; }
+.question.dans-carte { margin: .75rem 1rem; }
+
+.mention { margin-top: 1.5rem; font-size: .75rem; color: var(--sidp-color-gray-600); }
+
+/* Postes du SIDP à 150 % : fenêtre basse, tableaux denses (classe SIDP). */
+@media (max-height: 720px) {
+  .kpi { padding: .5rem 1rem; }
+  .kpi-valeur { font-size: 1.25rem; }
+}
+
+.champs + .groupe-radios, .question + .groupe-radios { margin-top: 1rem; }
+.sous-tableau { margin-top: .75rem; }
+.code { font-weight: 500; }
+
+/* Les champs remplissent leur cellule de grille : la largeur vient de la grille,
+   pas d'une valeur écrite. */
+.champs > sidp-text-field, .champs > sidp-select, .recherche > sidp-text-field {
+  display: block; --sidp-text-field-width: 100%; --sidp-select-width: 100%;
+}
+.champs[hidden] { display: none; }
+.groupe-radios + .champs { margin-top: 1rem; }
+
+/* Dans une grille, l'espacement vient du gap, pas des marges entre cartes. */
+.grille > .carte { margin-top: 0; }
+
+/* Intitulé : seule colonne autorisée à passer à la ligne. */
+td.texte { white-space: normal; }
+.champs > [hidden] { display: none; }

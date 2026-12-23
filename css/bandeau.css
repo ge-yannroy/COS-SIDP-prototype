@@ -1,0 +1,20 @@
+/* Bandeau de paramètres au-dessus de l'en-tête de l'application. */
+:root { --cos-bandeau-hauteur: 2.5rem; }
+body { display: flex; flex-direction: column; height: 100vh; margin: 0; }
+body > sidp-app-shell { flex: 1; min-height: 0; }
+/* Le tiroir de sidp-app-shell est en position fixe et prend la hauteur de l'écran moins la
+   barre d'application (64 px, valeur de la librairie) : on retire aussi le bandeau,
+   sinon le bas de la page passe sous l'écran. */
+body > sidp-app-shell { --sidp-drawer-height: calc(100% - 64px - var(--cos-bandeau-hauteur)); }
+@media (max-width: 599px) {
+  body > sidp-app-shell { --sidp-drawer-height: calc(100% - 56px - var(--cos-bandeau-hauteur)); }
+}
+.bandeau-parametres { display: flex; align-items: center; gap: 1rem; flex: none; box-sizing: border-box;
+                      height: var(--cos-bandeau-hauteur); padding: 0 1rem;
+                      background: var(--sidp-color-gray-100, #f1f5f9);
+                      border-bottom: 1px solid rgba(0, 0, 0, .12); font-size: .8125rem;
+                      color: var(--sidp-color-gray-700, #334155); }
+.bandeau-titre { font-weight: 500; }
+.bandeau-espace { flex: 1; }
+.bandeau-parametre { display: inline-flex; align-items: center; gap: .25rem; }
+.bandeau-libelle { color: var(--sidp-color-gray-600, #475569); }
