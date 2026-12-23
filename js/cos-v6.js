@@ -268,6 +268,9 @@ const prefixeObjet = op => {
 };
 const objetDuLot = l => l.objet || COLLECTES.find(x => x.id === l.col)?.op;
 const lotsDeObjet = op => LOTS.filter(l => objetDuLot(l) === op);
+// Mon lot ouvert le plus récemment saisi dans un objet (saisie manuelle).
+const monLotObjet = op => lotsDeObjet(op).filter(l => l.statut === 'Ouvert' && l.op === MOI && !l.source)
+  .sort((x, y) => (y.derniereSaisie || isoLot(y)).localeCompare(x.derniereSaisie || isoLot(x)))[0] || null;
 const nomLotObjet = op => `${prefixeObjet(op)}-L${String(lotsDeObjet(op).filter(l => !l.source).length + 1).padStart(3, '0')}`;
 (function lotsParObjet() {
   const TITRES = ['Envoi postal', 'Dépôt au guichet', 'Courrier du comité', 'Stand de récolte', 'Envoi groupé', 'Retour de listes'];
@@ -436,6 +439,8 @@ function cibleRetour(vue) {
   if (vue === 'saisie') return etat.depuisMesLots
     ? { libelle: 'Retour au tableau de bord', aller: () => montrer('lots') }
     // v6 : retour vers la page d'où l'on vient (onglet Lots de l'objet, ou fiche du comité).
+    : etat.saisieDepuis === 'collectes'
+      ? { libelle: `Retour ${liste().retour}`, aller: () => montrer('collectes') }
     : etat.saisieDepuis === 'collecte' && !etat.collecte.fantome
       ? { libelle: 'Retour au comité', aller: () => ouvrirCollecte(etat.collecte) }
       : { libelle: `Retour à ${etat.collecte.op.code}`, aller: () => ouvrirOperation(etat.collecte.op, 'lots') };
@@ -684,8 +689,13 @@ function dessinerCollectes() {
     const a = td('', 'cellule-actions');
     // Voir et supprimer depuis la liste ; la modification se fait depuis la fiche.
     // v6 : accès direct aux lots de l'objet (un clic de moins), puis la fiche.
-    a.append(boutonIcone('inventory_2', `Lots de ${op.code}`, () => ouvrirOperation(op, 'lots')),
-             boutonIcone('visibility', `Voir ${op.code}`, () => ouvrirOperation(op)),
+    // v6.4 : l'œil laisse la place à « Reprendre la saisie » (la ligne ouvre toujours la fiche).
+    // Actif si j'ai un lot ouvert dans cet objet : il reprend le plus récemment saisi.
+    const monLot = monLotObjet(op);
+    const rep = boutonIcone('edit_note', monLot ? `Reprendre la saisie · ${monLot.id}${monLot.titre ? ' · ' + monLot.titre : ''}`
+      : `Aucun lot ouvert à votre nom dans ${op.code}`, () => { if (monLot) { etat.depuisMesLots = false; ouvrirLot(monLot); } });
+    if (!monLot) rep.setAttribute('disabled', '');
+    a.append(boutonIcone('inventory_2', `Lots de ${op.code}`, () => ouvrirOperation(op, 'lots')), rep,
              boutonIcone('delete', `Supprimer ${op.code}`, () => supprimerCollecte(op)));
     tr.appendChild(a);
     tb.appendChild(tr);
