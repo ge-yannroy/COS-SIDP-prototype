@@ -881,8 +881,12 @@ sidp-list-item.sous-entree { --md-list-item-leading-space: 3rem; }
 #tableau-mes-lots th:nth-child(7), #tableau-mes-lots td:nth-child(7) { display: none; }
 
 /* ---- v6 : fiche objet en onglets, lots rattachés à l'objet ---- */
-#tableau-o-lots td.titre-lot { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#tableau-o-lots td.comite-lot, #tableau-o-membres td.comite-lot { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tableau-o-lots td.titre-lot { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tableau-o-lots td.comite-lot, #tableau-o-membres td.comite-lot { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #vue-operation #onglets-objet + div .entete-onglet { padding-top: 1rem; }
 #tableau-o-lots .mention-derniere { display: block; font-size: .8125rem; color: var(--sidp-color-gray-600); line-height: 1.2; }
 #vue-operation th { white-space: nowrap; }
+#tableau-lots td.titre-lot { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tableau-lots .mention-derniere { display: block; font-size: .8125rem; color: var(--sidp-color-gray-600); line-height: 1.2; }
+#modale-nouveau-lot sidp-text-field, #modale-nouveau-lot sidp-select { --sidp-text-field-width: 100%; --sidp-select-width: 100%; width: 100%; }
+#modale-nouveau-lot .champs { min-width: 30rem; }

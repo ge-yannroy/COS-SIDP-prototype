@@ -434,7 +434,10 @@ function cibleRetour(vue) {
   if (vue === 'collecte') return { libelle: `Retour à ${etat.collecte.op.code}`, aller: () => ouvrirOperation(etat.collecte.op) };
   if (vue === 'saisie') return etat.depuisMesLots
     ? { libelle: 'Retour au tableau de bord', aller: () => montrer('lots') }
-    : { libelle: 'Retour au comité', aller: () => ouvrirCollecte(etat.collecte) };
+    // v6 : retour vers la page d'où l'on vient (onglet Lots de l'objet, ou fiche du comité).
+    : etat.saisieDepuis === 'collecte' && !etat.collecte.fantome
+      ? { libelle: 'Retour au comité', aller: () => ouvrirCollecte(etat.collecte) }
+      : { libelle: `Retour à ${etat.collecte.op.code}`, aller: () => ouvrirOperation(etat.collecte.op, 'lots') };
   if (PAGES_EDITION.includes(vue)) {
     const r = etat.retourPage || { vue: 'collectes' };
     const libelle = r.vue === 'operation' && r.operation ? `Retour à ${r.operation.code}`
@@ -1356,10 +1359,7 @@ function dessinerLotsObjet(op) {
     if (lotSysteme(l)) idCell.appendChild(el('span', 'mention-derniere', sourceLot(l)));
     tr.append(idCell, titre, com, td(l.op), td(mille(l.lignes), 'number'), td(mille(l.valides), 'number'),
               td(l.statut === 'Ouvert' ? pill('info', 'lock_open', 'Ouvert') : pill('neutre', 'lock', 'Fermé')), td(l.date));
-    const a = td('', 'cellule-actions');
-    if (!lotSysteme(l) && l.statut === 'Ouvert' && l.op === MOI) a.appendChild(boutonIcone('edit_note', `Reprendre la saisie de ${l.id}`, () => ouvrirLot(l)));
-    else a.appendChild(el('span', 'espace-icone'));
-    tr.appendChild(a);
+    tr.appendChild(actionsLot(l));
     tb.appendChild(tr);
   }
   if (!tb.rows.length) {
@@ -1473,26 +1473,23 @@ function dessinerLots(c, garderPage) {
   $('#d-lots-resume').textContent = String(tous.length);
   const page = pageDe(tous, 'comite');
   const tb = $('#tableau-lots tbody');
-  $('#tableau-lots')._total = totalLots(tous, { 3: 'feuilles', 4: 'lignes', 5: 'valides' });
+  $('#tableau-lots')._total = totalLots(tous, { 3: 'lignes', 4: 'valides' });
   tb.textContent = '';
   for (const l of page) {
     const tr = el('tr');
     tr.setAttribute('selectable', '');
     tr.addEventListener('click', () => ouvrirLot(l));
-    tr.append(td(l.id), td(sourceLot(l)), td(l.op), td(String(l.feuilles), 'number'), td(mille(l.lignes), 'number'),
-              td(mille(l.valides), 'number'),
+    // v6 : plus de feuilles à l'écran ; la source n'apparaît que pour les lots alimentés par le système.
+    const idCell = td(l.id);
+    if (lotSysteme(l)) idCell.appendChild(el('span', 'mention-derniere', sourceLot(l)));
+    const titre = td(l.titre || '', 'texte titre-lot'); titre.title = l.titre || '';
+    tr.append(idCell, titre, td(l.op), td(mille(l.lignes), 'number'), td(mille(l.valides), 'number'),
               td(l.statut === 'Ouvert' ? pill('info', 'lock_open', 'Ouvert') : pill('neutre', 'lock', 'Fermé')), td(l.date));
-    const a = td('', 'cellule-actions');
-    if (lotSysteme(l)) a.appendChild(el('span', 'espace-icone'));
-    else if (l.statut === 'Ouvert') a.appendChild(boutonIcone('edit_note', 'Reprendre la saisie', () => ouvrirLot(l)));
-    else a.appendChild(boutonIcone('lock_open', 'Rouvrir le lot (administrateur)', () => {
-      l.statut = 'Ouvert'; dessinerLots(c, true); annoncer(`Lot ${l.id} rouvert.`);
-    }));
-    tr.appendChild(a);
+    tr.appendChild(actionsLot(l));
     tb.appendChild(tr);
   }
   if (!tb.rows.length) {
-    const tr = el('tr'); const cell = td('Aucun lot pour ce comité.'); cell.colSpan = 9;
+    const tr = el('tr'); const cell = td('Aucun lot pour ce comité.'); cell.colSpan = 8;
     tr.appendChild(cell); tb.appendChild(tr);
   }
   paginer($('#pag-lots'), tous.length, 'comite', () => dessinerLots(c, true));
@@ -2146,7 +2143,10 @@ function ouvrirLot(l) {
   if (l.statut !== 'Ouvert') { annoncer(`Lot ${l.id} fermé : à rouvrir par un administrateur pour saisir.`); return; }
   // v4.4 : seule la personne assignée saisit. L'administrateur peut se réassigner le lot.
   if (l.op !== MOI) { annoncer(`Lot ${l.id} assigné à ${l.op} : seule la personne assignée peut y saisir.`); return; }
-  etat.collecte = COLLECTES.find(c => c.id === l.col) || etat.collecte;
+  const vueAvant = document.querySelector('.vue.active')?.id.replace('vue-', '');
+  if (vueAvant !== 'saisie') etat.saisieDepuis = vueAvant;
+  // v6 : un lot sans comité se saisit dans la « collecte fantôme » de son objet (compteurs à l'échelle de l'objet).
+  etat.collecte = COLLECTES.find(c => c.id === l.col) || collecteFantome(objetDuLot(l));
   etat.lot = l;
   etat.dernierLot = l;
   // v5.3 : horodatage de la dernière saisie (affiché sur le tableau de bord).
@@ -2154,6 +2154,13 @@ function ouvrirLot(l) {
   etat.feuille = Math.max(1, l.feuilles);
   etat.lignes = lignesExemple();
   montrer('saisie');
+}
+
+const FANTOMES = new Map();
+function collecteFantome(op) {
+  if (!FANTOMES.has(op)) FANTOMES.set(op, { id: `${prefixeObjet(op)}-0`, code: op.code, op, portee: op.portee, commune: op.commune,
+    intitule: op.intitule, seuil: op.seuil, nom: '', num: 0, valides: 0, rejets: 0, refus: 0, doublons: 0, ajouts: 0, personnes: [], fantome: true });
+  return FANTOMES.get(op);
 }
 
 function lignesExemple() {
@@ -2194,12 +2201,13 @@ function entrerSaisie() {
   texteFil(fl, parBord ? 'Tableau de bord' : liste().ariane);
   fl.onclick = ev => { ev.preventDefault(); montrer(parBord ? 'lots' : 'collectes'); };
   fo.hidden = fc.hidden = parBord;
+  if (c.fantome) fc.hidden = true;     // lot sans comité : le fil s'arrête à l'objet
   texteFil(fo, c.op.code);
   fo.onclick = ev => { ev.preventDefault(); ouvrirOperation(c.op); };
   texteFil(fc, nomComite(c));
   fc.onclick = ev => { ev.preventDefault(); ouvrirCollecte(c); };
   texteFil($('#fil-lot'), l.id);
-  $('#s-contexte').textContent = `${c.code} · ${circonscription(c)} · Lot ${l.id} · ${l.op}`;
+  $('#s-contexte').textContent = `${c.code} · ${circonscription(c)}${c.fantome ? ' · sans comité' : ''} · Lot ${l.id} · ${l.titre ? l.titre + ' · ' : ''}${l.op}`;
   effacer();
   dessinerLignes();
   // Après la fermeture d'une modale, le focus revient à son déclencheur : on attend.
@@ -2213,7 +2221,7 @@ const MOTIFS_REJET = ['Adresse différente du registre', 'Date de naissance diff
 // Le système connaît le verdict : doublon, droits insuffisants, ou valide.
 function verdict(p) {
   const rang = etat.lignes.findIndex(l => l.personne.id === p.id && l.statut === 'Validée');
-  const deja = (etat.collecte.id === 'IN203' && DEJA_SIGNE[p.id]) || (rang >= 0 && `feuille ${etat.feuille}, ligne ${rang + 1}`);
+  const deja = (etat.collecte?.id === 'IN203' && DEJA_SIGNE[p.id]) || (rang >= 0 && `feuille ${etat.feuille}, ligne ${rang + 1}`);
   if (deja) return { statut: 'Doublon', motif: `Déjà signé (${deja})` };
   const d = droits(p);
   if (!d.ok) { const m = d.texte.replace('Non : ', ''); return { statut: 'Refusée', motif: m.charAt(0).toUpperCase() + m.slice(1) }; }
@@ -2555,45 +2563,89 @@ function montrerOngletLots(panneau) {
 const libelleComite = c => `${c.op.code} · ${nomComite(c)}`;
 // v6 : numéro à l'échelle de l'objet (REF41-L008), le comité n'y figure plus.
 function nomLotPour(c) { return nomLotObjet(c.op); }
-function ouvrirNouveauLot() {
-  const cols = COLLECTES.filter(c => c.statut === 'Active' && c.op.statut === 'Active');
-  const dernier = etat.dernierComite && cols.includes(etat.dernierComite) ? etat.dernierComite : cols[0];
-  remplirSelect($('#nl-comite'), cols.map(c => ({ value: c.id, label: libelleComite(c), selected: c === dernier })));
+// v6 : nouveau lot depuis l'objet (ou depuis un comité, qui est alors présélectionné).
+function ouvrirNouveauLot(op, comite) {
+  op = op || etat.operation;
+  etat.nlObjet = op;
+  $('#nl-sous-titre').textContent = `${op.code} · numéro attribué automatiquement : ${nomLotObjet(op)}`;
+  $('#nl-titre').value = '';
+  $('#nl-titre').error = '';
+  const cols = collectesDe(op).filter(c => c.statut === 'Active');
+  remplirSelect($('#nl-comite'), [{ value: '', label: 'Aucun comité', selected: !comite },
+    ...cols.map(c => ({ value: c.id, label: nomComite(c), selected: c === comite }))]);
   // L'opérateur crée pour lui-même ; l'administrateur peut assigner quelqu'un d'autre.
   remplirSelect($('#nl-assigne'), PERSONNES_LOTS.map(q => ({ value: q, label: q === MOI ? `${q} (moi)` : q, selected: q === MOI })));
   $('#nl-assigne').hidden = !estAdmin();
-  majResumeNouveauLot(dernier);
+  majResumeNouveauLot();
   $('#modale-nouveau-lot').show();
+  setTimeout(() => $('#nl-titre').focus(), 200);
 }
-function majResumeNouveauLot(c) {
-  c = c || COLLECTES.find(x => x.id === $('#nl-comite').value);
-  if (!c) return;
+function majResumeNouveauLot() {
   const qui = estAdmin() ? ($('#nl-assigne').value || MOI) : MOI;
-  $('#nl-resume').textContent = `Nom du lot : ${nomLotPour(c)} · assigné à ${qui === MOI ? 'vous' : qui}`;
+  $('#nl-resume').textContent = qui === MOI ? 'Le lot vous est assigné : vous passez directement à la saisie.' : `Le lot sera assigné à ${qui}.`;
   $('#nl-creer').textContent = qui === MOI ? 'Créer et saisir' : 'Créer le lot';
 }
 function creerNouveauLot() {
-  const c = COLLECTES.find(x => x.id === $('#nl-comite').value);
-  if (!c) return;
+  const op = etat.nlObjet;
+  const titre = ($('#nl-titre').value || '').trim();
+  $('#nl-titre').error = titre ? '' : 'Obligatoire';
+  if (!op || !titre) return;
+  const c = COLLECTES.find(x => x.id === $('#nl-comite').value) || null;
   const qui = estAdmin() ? ($('#nl-assigne').value || MOI) : MOI;
-  const l = { id: nomLotPour(c), col: c.id, objet: c.op, titre: '', op: qui, creePar: MOI, feuilles: 1, lignes: 0, valides: 0, statut: 'Ouvert',
-              date: courte(AUJOURDHUI) };
+  const l = { id: nomLotObjet(op), col: c?.id || null, objet: op, titre, op: qui, creePar: MOI, feuilles: 1, lignes: 0, valides: 0,
+              statut: 'Ouvert', date: courte(AUJOURDHUI) };
   LOTS.push(l);
-  etat.dernierComite = c;
   $('#modale-nouveau-lot').close('creer');
   if (qui === MOI) {
-    etat.depuisMesLots = true;
+    etat.depuisMesLots = false;
     ouvrirLot(l);
-    annoncer(`Lot ${l.id} créé. Feuille 1 prête à la saisie.`);
+    annoncer(`Lot ${l.id} créé. Prêt à la saisie.`);
   } else {
-    dessinerMesLots();
+    redessinerLots();
     annoncer(`Lot ${l.id} créé et assigné à ${qui}.`);
   }
+}
+// Redessine la liste de lots affichée (fiche objet ou fiche comité).
+function redessinerLots() {
+  const vue = document.querySelector('.vue.active')?.id.replace('vue-', '');
+  if (vue === 'operation') dessinerOperation();
+  else if (vue === 'collecte') dessinerLots(etat.collecte, true);
+  else if (vue === 'lots') dessinerMesLots();
+}
+// v6 : droits sur les lots. Opérateur : créer et fermer ses lots. Administrateur : réassigner et supprimer.
+function fermerLot(l) {
+  confirmer({
+    titre: `Fermer le lot ${l.id} ?`, texte: 'Plus aucune signature ne pourra y être saisie. Seul un administrateur pourra le rouvrir.',
+    libelle: 'Fermer le lot', action: () => { l.statut = 'Fermé'; redessinerLots(); annoncer(`Lot ${l.id} fermé.`); },
+  });
+}
+function supprimerLot(l) {
+  confirmer({
+    titre: `Supprimer le lot ${l.id} ?`,
+    texte: `« ${l.titre || l.id} » et ses ${mille(l.lignes)} signature${l.lignes > 1 ? 's' : ''} saisie${l.lignes > 1 ? 's' : ''} seront supprimés. Cette action est définitive.`,
+    libelle: 'Supprimer', action: () => { LOTS.splice(LOTS.indexOf(l), 1); redessinerLots(); annoncer(`Lot ${l.id} supprimé.`); },
+  });
+}
+// Actions d'un lot selon la personne connectée (même règle partout).
+function actionsLot(l) {
+  const a = td('', 'cellule-actions');
+  const systeme = lotSysteme(l), ouvert = l.statut === 'Ouvert', mien = l.op === MOI;
+  if (!systeme && ouvert && mien) {
+    a.appendChild(boutonIcone('edit_note', `Saisir dans ${l.id}`, () => ouvrirLot(l)));
+    a.appendChild(boutonIcone('lock', `Fermer ${l.id}`, () => fermerLot(l)));
+  }
+  if (estAdmin() && !systeme) {
+    if (ouvert) a.appendChild(boutonIcone('person_edit', `Réassigner ${l.id}`, () => ouvrirReassigner(l)));
+    a.appendChild(boutonIcone('delete', `Supprimer ${l.id}`, () => supprimerLot(l)));
+  }
+  if (!a.childNodes.length) a.appendChild(el('span', 'espace-icone'));
+  return a;
 }
 function ouvrirReassigner(l) {
   etat.aReassigner = l;
   $('#ra-titre').textContent = `Réassigner ${l.id}`;
-  $('#ra-sous-titre').textContent = `${libelleComite(collecteDuLot(l))} · assigné à ${l.op}`;
+  const cl = collecteDuLot(l);
+  $('#ra-sous-titre').textContent = `${objetDuLot(l)?.code || ''}${cl ? ' · ' + nomComite(cl) : ' · sans comité'} · assigné à ${l.op}`;
   remplirSelect($('#ra-assigne'), PERSONNES_LOTS.filter(q => q !== l.op)
     .map((q, i) => ({ value: q, label: q === MOI ? `${q} (moi)` : q, selected: i === 0 })));
   $('#modale-reassigner').show();
@@ -2604,7 +2656,7 @@ function reassigner() {
   const avant = l.op;
   l.op = qui;
   $('#modale-reassigner').close('valider');
-  dessinerMesLots();
+  redessinerLots();
   annoncer(`Lot ${l.id} réassigné de ${avant} à ${qui === MOI ? 'vous' : qui}.`);
 }
 
@@ -2801,7 +2853,10 @@ Promise.all(['sidp-list-item', 'sidp-radio', 'sidp-text-field', 'sidp-chip', 'si
 
   // Détail
   const ml = $('#modale-lot');
-  $('#btn-creer-lot').addEventListener('click', () => {
+  // v6 : depuis le comité, le même « Nouveau lot » que l'objet, comité présélectionné.
+  $('#btn-creer-lot').addEventListener('click', () => ouvrirNouveauLot(etat.collecte.op, etat.collecte));
+  $('#btn-o-nouveau-lot').addEventListener('click', () => ouvrirNouveauLot(etat.operation));
+  if (false) $('#btn-creer-lot').addEventListener('click', () => {
     $('#m-nom-lot').value = nomNouveauLot();
     // v4.4 : l'opérateur crée pour lui-même ; l'administrateur choisit la personne assignée.
     remplirSelect($('#m-operateur'), (estAdmin() ? PERSONNES_LOTS : [MOI]).map(q => ({ value: q, label: q === MOI ? `${q} (moi)` : q, selected: q === MOI })));
@@ -2908,10 +2963,10 @@ Promise.all(['sidp-list-item', 'sidp-radio', 'sidp-text-field', 'sidp-chip', 'si
   densite();
 
   // v4.4 : nouveau lot et réassignation depuis le tableau de bord.
-  $$('[data-nouveau-lot]').forEach(b => b.addEventListener('click', ouvrirNouveauLot));
+  $$('[data-nouveau-lot]').forEach(b => b.addEventListener('click', () => ouvrirNouveauLot(etat.operation || OPERATIONS[0])));
   $('#nl-annuler').addEventListener('click', () => $('#modale-nouveau-lot').close('annuler'));
   $('#nl-creer').addEventListener('click', creerNouveauLot);
-  for (const id of ['#nl-comite', '#nl-assigne']) $(id).addEventListener('change', () => majResumeNouveauLot());
+  $('#nl-assigne').addEventListener('change', () => majResumeNouveauLot());
   $('#ra-annuler').addEventListener('click', () => $('#modale-reassigner').close('annuler'));
   $('#ra-valider').addEventListener('click', reassigner);
 

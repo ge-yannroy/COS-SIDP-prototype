@@ -14,7 +14,7 @@ const TOTAUX = {
   'tableau-op-collectes': { compte: { col: 0, s: 'comité', p: 'comités', avecLibelle: true }, sommes: [{ col: 3 }] },
   'tableau-objets': { compte: { col: 0, s: 'objet', p: 'objets', avecLibelle: true } },
   'tableau-personnes': { compte: { col: 0, s: 'personne', p: 'personnes', avecLibelle: true } },
-  'tableau-lots': { compte: { col: 0, s: 'lot', p: 'lots', avecLibelle: true }, sommes: [{ col: 3 }, { col: 4 }, { col: 5 }] },
+  'tableau-lots': { compte: { col: 0, s: 'lot', p: 'lots', avecLibelle: true }, sommes: [{ col: 3 }, { col: 4 }] },
   'tableau-roles': { compte: { col: 0, s: 'personne', p: 'personnes', avecLibelle: true } },
   'tableau-annuaire': { compte: { col: 0, s: 'personne', p: 'personnes', avecLibelle: true } },
   'tableau-fiche': { compte: { col: 0, s: 'comité', p: 'comités', avecLibelle: true } },

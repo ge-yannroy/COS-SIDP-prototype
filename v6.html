@@ -5,10 +5,10 @@
 <title>COS - Contrôle des signatures (prototype)</title>
 <meta name="claude:search" content="Prototype cliquable d'une application de back-office de contrôle des signatures pour initiatives et référendums. On y déclare une collecte, désigne mandataire, suppléant et membres du comité, génère l'avis officiel, ouvre des lots et saisit des signatures papier en recherchant chaque signataire dans un registre électoral fictif, au clavier. Interface d'administration sobre à tiroir latéral, tableaux et formulaires Material.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="css/font-roboto.css?v=6.0">
-<link rel="stylesheet" href="css/sidp-base.css?v=6.0">
-<link rel="stylesheet" href="css/cos-v6.css?v=6.0">
-<link rel="stylesheet" href="css/bandeau.css?v=6.0">
+<link rel="stylesheet" href="css/font-roboto.css?v=6.1">
+<link rel="stylesheet" href="css/sidp-base.css?v=6.1">
+<link rel="stylesheet" href="css/cos-v6.css?v=6.1">
+<link rel="stylesheet" href="css/bandeau.css?v=6.1">
 </head>
 <body>
 
@@ -523,18 +523,13 @@
               <h2 class="titre-section">Lots <span class="sous" id="d-lots-resume"></span></h2>
               <div class="actions-section"><sidp-button filled icon="add" type="button" id="btn-creer-lot">Créer un lot</sidp-button></div>
             </div>
-            <div class="question dans-carte">
-              <sidp-icon>help</sidp-icon>
-              <span><strong>Qui crée les lots ?</strong> L'administrateur pour un opérateur, ou l'opérateur
-                à l'arrivée des feuilles ? Cycle de vie du lot à définir.</span>
-            </div>
+            <!-- Qui crée les lots : tranché à l'atelier du 22.12 (opérateur : créer, fermer ; administrateur : réassigner, supprimer). -->
             <div class="table-container">
               <table id="tableau-lots">
                 <thead><tr>
                   <th>Lot</th>
-                  <th>Source</th>
-                  <th>Opérateur·rice</th>
-                  <th class="number">Feuilles</th>
+                  <th>Titre</th>
+                  <th>Assigné à</th>
                   <th class="number">Lignes</th>
                   <th class="number">Valides</th>
                   <th>Statut</th>
@@ -948,9 +943,11 @@
 <sidp-dialog id="modale-nouveau-lot" modal>
   <div slot="headline">Nouveau lot</div>
   <div slot="content">
-    <p class="modale-sous-titre">Un lot regroupe les feuilles reçues pour un comité. Son nom est généré par le système.</p>
+    <!-- v6 : le lot appartient à l'objet ; numéro automatique, titre saisi par le métier, comité facultatif. -->
+    <p class="modale-sous-titre" id="nl-sous-titre"></p>
     <div class="champs">
-      <sidp-select outlined label="Comité" id="nl-comite"></sidp-select>
+      <sidp-text-field outlined label="Titre du lot" id="nl-titre" required></sidp-text-field>
+      <sidp-select outlined label="Comité (facultatif)" id="nl-comite"></sidp-select>
       <sidp-select outlined label="Assigné à" id="nl-assigne"></sidp-select>
       <p class="aide-champ" id="nl-resume"></p>
     </div>
@@ -1108,12 +1105,12 @@
   <sidp-button slot="action" type="button" id="btn-annuler-ligne">Annuler</sidp-button>
 </sidp-snackbar>
 
-<script type="module" src="js/index.js?v=6.0"></script>
-<script type="module" src="js/editeur-texte.js?v=6.0"></script>
-<script type="module" src="js/disposition-v6.js?v=6.0"></script>
-<script type="module" src="js/boutons-v6.js?v=6.0"></script>
-<script type="module" src="js/cos-v6.js?v=6.0"></script>
-<script type="module" src="js/totaux-v6.js?v=6.0"></script>
-<script type="module" src="js/versions.js?v=6.0"></script>
+<script type="module" src="js/index.js?v=6.1"></script>
+<script type="module" src="js/editeur-texte.js?v=6.1"></script>
+<script type="module" src="js/disposition-v6.js?v=6.1"></script>
+<script type="module" src="js/boutons-v6.js?v=6.1"></script>
+<script type="module" src="js/cos-v6.js?v=6.1"></script>
+<script type="module" src="js/totaux-v6.js?v=6.1"></script>
+<script type="module" src="js/versions.js?v=6.1"></script>
 </body>
 </html>
